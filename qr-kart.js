@@ -1,0 +1,7 @@
+// Yazdırılabilir QR kartı (kutu için): node tools/qr-kart.js https://oyun-adresi/ [cikti.html]
+// Yalnızca oyun gerçekten yayınlandıktan sonra, gerçek adresle kullanın.
+const fs = require('fs'), path = require('path'); const QR = require('../shared/qr.js');
+const url = process.argv[2]; if (!url || !/^https:\/\//.test(url)) { console.error('Yayın adresini https:// ile verin.'); process.exit(1); }
+const logo = 'data:image/png;base64,' + fs.readFileSync(path.join(__dirname, '../public/assets/logo.png')).toString('base64');
+const html = `<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>ISSIZ ADA QR</title><style>body{margin:0;display:grid;place-items:center;min-height:100vh;background:#eee;font-family:Georgia,serif}.k{width:9cm;padding:.6cm;background:#1d120a;color:#f3dc9a;border-radius:.4cm;text-align:center;box-shadow:0 0 0 3px #c79a48 inset}.k img{width:6cm}.q{background:#fff;padding:.3cm;margin:.3cm auto;width:6.4cm}.q svg{width:100%;display:block}p{margin:.2cm 0}@media print{body{background:#fff}}</style></head><body><div class="k"><img src="${logo}" alt="ISSIZ ADA"><div class="q">${QR.svg(url, { dark: '#000', light: '#fff' })}</div><p><b>Okut ve denize açıl!</b></p><p style="font-size:12px">${url}</p><p style="font-size:11px">Oda kur, kodu ya da odanın QR kodunu arkadaşlarınla paylaş; herkes kendi cihazından kendi adasını yönetsin.</p></div></body></html>`;
+const out = process.argv[3] || 'issiz-ada-qr-kart.html'; fs.writeFileSync(out, html); console.log('Yazıldı:', out);

@@ -1,0 +1,670 @@
+/* ISSIZ ADA — Oyun içi arayüz ve etkileşimler
+ * Fiziksel kart çekme, kart eli, sürükle-bırak minyatürler, kart hedefleme, gemi halka menüsü, gemi çanı. */
+(function () {
+  'use strict';
+  const R = window.IssizRules, Art = window.IssizArt, SND = window.IssizAudio;
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+  const MINI = { ev: 'assets/mini_ev.png', yol: 'assets/mini_yol.png', liman: 'assets/mini_liman.png', tersane: 'assets/mini_tersane.png', gemi: 'assets/mini_gemi.png' };
+  const TYPE_NAME = { ev: 'Ev', yol: 'Yol', liman: 'Liman', tersane: 'Tersane', gemi: 'Gemi' };
+  const CARD_BACK = window.IssizArt.BACKS;
+  const BELL_SVG = `<svg viewBox="0 0 80 110"><defs><linearGradient id="bg1" x1="0" x2="1"><stop offset="0" stop-color="#7a5418"/><stop offset=".35" stop-color="#f3d27a"/><stop offset=".6" stop-color="#c99838"/><stop offset="1" stop-color="#5a3a0c"/></linearGradient></defs>
+    <rect x="18" y="2" width="44" height="8" rx="3" fill="#4a2c12"/><path d="M40 10 V18" stroke="#3a2410" stroke-width="4"/><circle cx="40" cy="18" r="5" fill="none" stroke="#c99838" stroke-width="3"/>
+    <path d="M40 22 C24 22 20 36 20 52 C20 66 16 74 10 80 H70 C64 74 60 66 60 52 C60 36 56 22 40 22Z" fill="url(#bg1)" stroke="#5a3a0c" stroke-width="1.5"/>
+    <path d="M14 78 H66" stroke="#f6dc94" stroke-width="2" opacity=".7"/><path d="M28 34 Q26 50 28 66" stroke="#fff6d0" stroke-width="3" opacity=".45" fill="none"/>
+    <ellipse cx="40" cy="82" rx="31" ry="5" fill="#5a3a0c"/><circle cx="40" cy="90" r="6" fill="url(#bg1)" stroke="#5a3a0c"/><path d="M40 82 V86" stroke="#3a2410" stroke-width="3"/></svg>`;
+  const PLACE_CARDS = { s1_cifte_insaat: ['ev|yol', 'ev|yol'], s1_yol_genisletme: ['yol', 'yol'], s1_hizli_insaat: ['ev|yol'], s2_hizli_insaat: ['liman|tersane'] };
+
+  function GameUI(app) {
+    this.app = app; this.board = null; this.ctrl = null; this.view = null; this.mode = null; this.busy = false; this.animating = false;
+    this.toastSeen = new Set();
+  }
+  GameUI.prototype.start = function (ctrl, opts) {
+    opts = opts || {};
+    this.ctrl = ctrl; this.view = null; this.mode = null; this.tutorial = opts.tutorial || null; this.cineShown = {}; this.lastTurnKey = null; this.victoryShown = false;
+    if (!this.board) {
+      this.board = new window.IssizBoard.Board($('#board'), { quality: this.app.settings.quality });
+      this.board.onSound = n => SND.play(n);
+      this.bindCanvas(); this.bindStatic();
+      setInterval(() => { if (this.board && this.view && document.querySelector('#scr-game.active')) this.board.drawMinimap($('#minimap'), this.me); }, 250);
+    }
+    $('#bell').innerHTML = BELL_SVG + '<span class="lbl">Turu Bitir</span>';
+    this.clearMode(); this.closeRadial(); $('#logpanel').classList.add('hidden'); $('#victory').classList.add('hidden');
+    let first = true;
+    ctrl.onView((v, events, isNew, connState) => {
+      if (connState) { this.connState(connState); if (!v) return; }
+      if (!v || v.kind !== 'game') { if (v && v.kind === 'lobby' && this.app.onLobby) this.app.onLobby(v); return; }
+      this.onView(v, events || [], isNew, first); first = false;
+    });
+  };
+  GameUI.prototype.stop = function () { if (this.ctrl) this.ctrl.destroy(); this.ctrl = null; this.clearMode(); };
+
+  // ------------------------------------------------------------------ durum güncelleme
+  GameUI.prototype.onView = function (v, events, isNew, first) {
+    const prev = this.view; this.prevView = prev; this.view = v; this.me = v.me;
+    this.board.setView(v, events, isNew && !first);
+    if (first) { this.board.fitAll(); setTimeout(() => this.board.focusIsland(v.players[this.me].island, this.board.minZoom() * 1.55), 400); }
+    this.renderAll();
+    if (isNew) this.handleEvents(events, prev);
+    // tur değişimi
+    const turnKey = v.turn.n;
+    if (this.lastTurnKey !== turnKey) {
+      const was = this.lastTurnKey; this.lastTurnKey = turnKey;
+      if (was != null && v.winner == null) this.turnBanner(v.turn.p);
+      if (v.seatChanged && this.ctrl.hotseat && v.winner == null) this.curtain(v.turn.p);
+      if (v.turn.p === this.me && v.turn.lostAction) this.toast('Başarısız saldırı cezası: bu tur temel hamle yapamazsın.', 'err');
+      if (this.mode) this.clearMode();
+    }
+    if (first && v.turn.n === 1 && !this.tutorial && !this.cineShown[1]) { this.cineShown[1] = 1; setTimeout(() => window.IssizCine.chapter(1, v.players[this.me], [], v), 300); }
+    if (v.winner != null && !this.victoryShown) { this.victoryShown = true; setTimeout(() => window.IssizCine.victory(v, this.app), first ? 300 : 2600); }
+    if (this.tutorial) this.tutorial.onView(v, events);
+    const st = v.players[this.me].stage; SND.music(st);
+  };
+  GameUI.prototype.handleEvents = function (events, prev) {
+    const v = this.view;
+    events.forEach(e => {
+      const name = v.players[e.p] ? v.players[e.p].name : '';
+      switch (e.type) {
+        case 'build': SND.play(e.kind === 'yol' ? 'road' : 'build'); setTimeout(() => SND.play('hammer'), 300); if (e.p === this.me) this.flashGoal(e.kind); break;
+        case 'produce': SND.play('hammer'); setTimeout(() => SND.play('ship'), 700); if (e.p === this.me) this.flashGoal('gemi'); break;
+        case 'move': SND.play('wave'); break;
+        case 'sink': setTimeout(() => SND.play('sink'), 900); break;
+        case 'blockade': SND.play('cannon'); break;
+        case 'shield': SND.play('shield'); this.toast((e.why || 'Kalkan') + ' saldırıyı engelledi!'); break;
+        case 'shieldUp': SND.play('shield'); break;
+        case 'blocked': this.toast(name + ' kaptanın saldırısı başarısız oldu (' + e.why + ').', 'err'); break;
+        case 'card': this.cardFlash(e); if (e.reactive) this.toast(name + ' tepki kartını kullandı: ' + R.CARDS[e.card].name, e.p === this.me ? '' : 'err'); break;
+        case 'odul': if (!(e.p === this.me && events.some(x => x.type === 'stage' && x.p === e.p))) this.reveal(e.card, (e.p === this.me ? 'Ödül kartı: ' : name + ' · Ödül: ') + R.CARDS[e.card].name); SND.play('reward'); break;
+        case 'ceza': this.reveal(e.card, (e.p === this.me ? 'Ceza kartı: ' : name + ' · Ceza: ') + R.CARDS[e.card].name); SND.play('error'); break;
+        case 'destroy': SND.play('hit'); break;
+        case 'bonus': SND.play('reward'); if (e.p === this.me) this.toast('Aşama Ödülü: +' + e.pts + ' puan'); break;
+        case 'freeze': SND.play('shield'); break;
+        case 'trade': this.toast(name + ' Ticaret Avantajı ile ' + v.players[e.with].name + ' ile kart takas etti.'); break;
+        case 'sabotage': SND.play('hit'); break;
+        case 'story': this.storyToast(e); break;
+        case 'stage':
+          SND.play('stage');
+          if (e.p === this.me && !this.cineShown[e.stage]) { this.cineShown[e.stage] = 1; const od = events.find(x => x.type === 'odul' && x.p === e.p); setTimeout(() => window.IssizCine.chapter(e.stage, v.players[e.p], od ? [od.card] : [], v), 1200); }
+          else if (e.p !== this.me) this.toast(name + ' ' + e.stage + '. aşamaya geçti: ' + R.STAGE_NAMES[e.stage]);
+          break;
+        case 'turn': if (e.p === this.me) SND.play('bell'); break;
+      }
+    });
+  };
+  GameUI.prototype.connState = function (s) {
+    const b = $('#conn-badge');
+    if (s === 'koptu') { b.textContent = 'Bağlantı koptu — yeniden bağlanılıyor…'; b.classList.remove('hidden'); }
+    else b.classList.add('hidden');
+  };
+
+  // ------------------------------------------------------------------ çizimler
+  GameUI.prototype.renderAll = function () { this.renderPlayers(); this.renderGoals(); this.renderInventory(); this.renderRewards(); this.renderHand(); this.renderDeck(); this.renderBell(); if (!$('#logpanel').classList.contains('hidden')) this.renderLog(); };
+  GameUI.prototype.myTurn = function () { return this.view && this.view.winner == null && this.view.turn.p === this.me; };
+  GameUI.prototype.baseFree = function () { return this.myTurn() && this.view.turn.actions > 0; };
+  GameUI.prototype.renderPlayers = function () {
+    const v = this.view, box = $('#players'); box.innerHTML = '';
+    v.players.forEach((p, i) => {
+      const f = R.FACTIONS[p.faction]; const conn = v.conn ? v.conn[i] : 'on';
+      const d = el('div', 'pl' + (v.turn.p === i ? ' active' : '') + (i === this.me ? ' me' : ''));
+      d.style.setProperty('--fc', f.color);
+      d.innerHTML = `<div class="pt">${Art.portrait(p.portrait, p.faction)}</div><div class="bn">${Art.banner(p.faction, p.banner)}</div>
+        <div class="info"><div class="nm">${esc(p.name)}</div><div class="meta"><span class="score">${p.score}</span><span class="stage" title="${R.STAGE_NAMES[p.stage]}">${p.stage}. Aşama</span><span class="cards" title="Eldeki kart">🂠 ${p.handCount}</span></div></div>
+        <span class="conn ${conn === 'off' ? 'off' : conn === 'ai' || conn === 'ai-yedek' ? 'ai' : ''}" title="${conn === 'off' ? 'Bağlantı yok' : conn === 'ai' ? 'Yapay zekâ' : conn === 'ai-yedek' ? 'Yerine yapay zekâ oynuyor' : 'Bağlı'}"></span>`;
+      d.onclick = () => { this.board.focusIsland(p.island); };
+      box.appendChild(d);
+    });
+  };
+  GameUI.prototype.renderGoals = function () {
+    const v = this.view, p = v.players[this.me], g = R.goalsFor(v, this.me);
+    const box = $('#goals'); const prevHtml = box.dataset.k;
+    const key = JSON.stringify(g) + p.stage; if (prevHtml === key) return; box.dataset.k = key;
+    box.innerHTML = `<h5>${p.stage < 3 ? p.stage + '. Aşama Hedefi' : 'Zafer Koşulu'}</h5>` + g.map(x => `<div class="goal ${x.have >= x.need ? 'done' : ''}" data-k="${x.k}">${x.k === 'puan' ? '<span class="pts">★</span>' : `<img src="${MINI[x.k]}" alt="">`}<span class="num">${x.k === 'puan' ? x.have + '/' + x.need : x.have + '/' + x.need}</span></div>`).join('');
+  };
+  GameUI.prototype.flashGoal = function (k) { const g = document.querySelector('.goal[data-k="' + k + '"]'); if (g) { g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash'); } };
+  GameUI.prototype.lockReason = function (type) {
+    const v = this.view, p = v.players[this.me];
+    if (this.mode && this.mode.kind === 'place') return this.mode.allowed.includes(type) ? null : 'Bu işlemde kullanılamaz.';
+    if (v.winner != null) return 'Oyun bitti.';
+    if (!this.myTurn()) return 'Sıra sende değil.';
+    if (v.turn.actions <= 0) return v.turn.lostAction && !v.turn.usedAny ? 'Ceza: bu tur temel hamle yok.' : 'Bu tur temel hamleni yaptın.';
+    if ((type === 'liman' || type === 'tersane') && p.stage < 2) return '2. aşamada açılır.';
+    if (type === 'gemi') return R.canProduce(v, this.me);
+    const b = R.buildBlockReason(v, this.me, type); if (b) return b;
+    if (!R.buildableCells(v, this.me, type).length) return type === 'tersane' && !R.playerStructs(v, this.me, 'liman').length ? 'Önce iskele kur.' : 'Uygun alan yok.';
+    return null;
+  };
+  GameUI.prototype.renderInventory = function () {
+    const box = $('#inventory'); box.innerHTML = '';
+    ['ev', 'yol', 'liman', 'tersane', 'gemi'].forEach(type => {
+      const why = this.lockReason(type);
+      const d = el('div', 'mini' + (why ? ' locked' : '') + (this.mode && this.mode.kind === 'place' && !why ? ' placing' : ''));
+      d.dataset.type = type;
+      d.innerHTML = `<img src="${MINI[type]}" alt="${TYPE_NAME[type]}" draggable="false"><span class="lbl">${TYPE_NAME[type]}</span><span class="pts">+${R.POINTS[type]}</span>${why ? `<span class="why">${why}</span>` : ''}`;
+      d.addEventListener('pointerdown', e => this.miniDown(e, type, d));
+      box.appendChild(d);
+    });
+  };
+  GameUI.prototype.renderRewards = function () {
+    const box = $('#rewards'); box.innerHTML = ''; const p = this.view.players[this.me];
+    const label = { build: 'Ek Yapı', produce: 'Ek Gemi', move: 'Gemi Hareketi', trade: 'Kart Takası' };
+    p.tokens.forEach(tk => { const b = el('button', 'token-seal', (R.CARDS[tk.src] ? R.CARDS[tk.src].name : 'Ödül') + '<br>· ' + label[tk.kind]); b.title = R.CARDS[tk.src] ? R.CARDS[tk.src].text : ''; b.onclick = () => this.useToken(tk); box.appendChild(b); });
+    if (p.fx.limanGen) { const b = el('button', 'token-seal passive', 'Liman<br>Genişletme'); b.title = R.CARDS.o_liman_genisletme.text + ' (bir sonraki iskele/tersane inşanda kendiliğinden açılır)'; box.appendChild(b); }
+    if (p.fx.guard) { const b = el('button', 'token-seal passive', 'Koruma<br>Kalkanı'); b.title = R.CARDS.o_koruma_kalkani.text; box.appendChild(b); }
+    if (p.fx.endBonus) { const b = el('button', 'token-seal passive', '+' + p.fx.endBonus + '<br>tur sonunda'); box.appendChild(b); }
+    if (p.fx.bonusAction) { const b = el('button', 'token-seal passive', 'Sonraki tur<br>2 hamle'); box.appendChild(b); }
+  };
+  GameUI.prototype.renderHand = function () {
+    const box = $('#hand'); const p = this.view.players[this.me]; const hand = p.hand.slice();
+    const key = hand.join(',') + '|' + (this.mode && this.mode.card || '') + '|' + (this.hiddenCard || '');
+    if (box.dataset.k === key) return; box.dataset.k = key; box.innerHTML = '';
+    const n = hand.length, W = box.clientWidth || 400, cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-w')) || 112;
+    const spread = Math.min(cw * 0.92, (W - cw) / Math.max(1, n - 1));
+    hand.forEach((k, i) => {
+      const d = el('div', 'hand-card'); d.dataset.card = k;
+      d.innerHTML = Art.cardFace(k);
+      const off = (i - (n - 1) / 2), ang = off * 5, x = off * spread, y = Math.abs(off) * 6;
+      d.style.transform = `translate(calc(-50% + ${x}px), ${y}px) rotate(${ang}deg)`; d.dataset.base = d.style.transform;
+      if (this.mode && this.mode.card === k) { d.style.transform += ' translateY(-40px) scale(1.05)'; d.style.boxShadow = '0 0 24px #ffd27a'; }
+      if (this.hiddenCard === k) d.style.visibility = 'hidden';
+      d.addEventListener('pointerdown', e => this.cardDown(e, k, d));
+      d.addEventListener('pointerenter', () => { if (!this.dragging) { d.classList.add('lift'); d.style.transform = d.dataset.base + ' translateY(-26px) scale(1.06)'; } });
+      d.addEventListener('pointerleave', () => { if (!this.dragging && !(this.mode && this.mode.card === k)) { d.classList.remove('lift'); d.style.transform = d.dataset.base; } });
+      box.appendChild(d);
+    });
+  };
+  GameUI.prototype.renderDeck = function () {
+    const box = $('#deck'); const v = this.view, p = v.players[this.me]; const why = this.drawReason(); const n = v.deckCount ? v.deckCount[p.stage] : 20;
+    const key = p.stage + '|' + !!why + '|' + n; if (box.dataset.k === key) return; box.dataset.k = key;
+    box.className = 'deck' + (why ? ' disabled' : ''); box.innerHTML = '<div class="shadowcard"></div>';
+    const layers = Math.max(1, Math.min(6, Math.ceil(n / 3)));
+    for (let i = layers - 1; i >= 0; i--) { const c = el('div', 'dcard' + (i === 0 ? ' top' : '')); c.style.backgroundImage = `url(${CARD_BACK[p.stage]})`; c.style.transform = `translate(${-i * 0.8}px, ${-i * 1.6}px)`; if (i === 0) c.addEventListener('pointerdown', e => this.deckDown(e, c)); box.appendChild(c); }
+    box.appendChild(el('div', 'dlabel', p.stage + '. Aşama · ' + n + ' kart'));
+  };
+  GameUI.prototype.drawReason = function () {
+    const v = this.view, t = v.turn; if (!this.myTurn()) return 'Sıra sende değil.'; if (t.drawn) return 'Bu tur zaten kart çektin.'; if (t.cardUsed) return 'Strateji kartı kullandıktan sonra kart çekilemez.'; return null;
+  };
+  GameUI.prototype.renderBell = function () { const b = $('#bell'); b.disabled = !this.myTurn(); b.classList.toggle('ready', this.myTurn() && this.view.turn.actions <= 0); this.checkChoice(); };
+  GameUI.prototype.checkChoice = function () {
+    const v = this.view, ch = v.choice; if (!ch || ch.p !== this.me || !ch.options || this.choiceOpen === JSON.stringify(ch.options)) return;
+    this.choiceOpen = JSON.stringify(ch.options); const names = v.players[this.me].hand.map(R.nameOf);
+    this.app.modal(R.CARDS[ch.src] ? R.CARDS[ch.src].name : 'Keşif', `<p class="note">Bir kartı eline al; diğeri destenin altına konur.</p><div class="choice-row">${ch.options.map(k => `<div class="opt${names.includes(R.nameOf(k)) ? ' dis' : ''}" data-k="${k}">${Art.cardFace(k)}</div>`).join('')}</div>`, () => { this.choiceOpen = null; setTimeout(() => this.checkChoice(), 400); });
+    document.querySelectorAll('.choice-row .opt:not(.dis)').forEach(o => o.onclick = () => { this.app.closeModal(); this.send({ type: 'choose', pick: o.dataset.k }); });
+  };
+  GameUI.prototype.renderLog = function () {
+    const v = this.view, ol = $('#log'); ol.innerHTML = v.log.slice().reverse().map(l => `<li class="${l.kind}"><span class="tn">Tur ${l.turn}</span>${esc(l.text)}</li>`).join('');
+  };
+
+  // ------------------------------------------------------------------ bildirimler
+  GameUI.prototype.toast = function (text, cls) { const t = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(text)); $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4200); if (cls === 'err') SND.play('error'); };
+  GameUI.prototype.storyToast = function (e) { const p = this.view.players[e.p]; const t = el('div', 'toast story', `<b>${esc(p.name)} · ${R.FACTIONS[p.faction].name}</b>“${esc(e.text)}”`); $('#toasts').appendChild(t); setTimeout(() => t.remove(), 6000); };
+  GameUI.prototype.turnBanner = function (pi) {
+    const p = this.view.players[pi], b = $('#turn-banner');
+    b.innerHTML = `<div class="pt">${Art.portrait(p.portrait, p.faction)}</div><div class="tx">${esc(p.name)}<small>${pi === this.me ? 'Sıra sende, kaptan!' : 'sırada · ' + R.FACTIONS[p.faction].name}</small></div>`;
+    b.classList.remove('hidden'); b.style.animation = 'none'; void b.offsetWidth; b.style.animation = ''; clearTimeout(this.tbT); this.tbT = setTimeout(() => b.classList.add('hidden'), 2300);
+  };
+  GameUI.prototype.curtain = function (pi) {
+    const p = this.view.players[pi], c = $('#curtain');
+    c.innerHTML = `<div class="pt">${Art.portrait(p.portrait, p.faction)}</div><h2>${esc(p.name)}</h2><p>Cihazı ${esc(p.name)} kaptana ver. Kartların yalnızca o hazır olduğunda görünecek.</p><button class="plaque main"><span>Hazırım</span></button>`;
+    c.classList.remove('hidden'); c.querySelector('button').onclick = () => { c.classList.add('hidden'); SND.play('click'); };
+  };
+  GameUI.prototype.cardFlash = function (e) {
+    // Kullanılan kartın illüstrasyonu hedefin üzerinde kısa süre görünür, ardından hamle animasyonu başlar
+    let pos = null; const pr = e.params || {}, v = this.view;
+    const shipP = id => { const sp = this.board.anim.shipPos[id]; return sp ? this.board.w2s(sp.x, sp.y - 30) : null; };
+    const playerTarget = e.card === 'insaat_gecikmesi' || e.card === 'gemi_engeli';
+    if (!playerTarget && pr.target != null && v.ships.find(s => s.id === pr.target)) pos = shipP(pr.target);
+    else if (pr.ship != null) pos = shipP(pr.ship);
+    else if (pr.port || pr.struct) { const st = v.structures.find(s => s.id === (pr.port || pr.struct)); if (st) pos = this.board.cellScreen(st.cell); }
+    else if (pr.builds && pr.builds[0]) pos = this.board.cellScreen(pr.builds[0].cell);
+    else if (pr.cell != null) pos = this.board.cellScreen(pr.cell);
+    else if (playerTarget && v.players[pr.target]) { const isl = R.ISLANDS[v.players[pr.target].island]; pos = this.board.cellScreen(R.cellId(isl.c, isl.r)); }
+    if (!pos) { const isl = R.ISLANDS[v.players[e.p].island]; pos = this.board.cellScreen(R.cellId(isl.c, isl.r)); }
+    const d = el('div', 'flip-card'); d.style.left = (pos.x - 56) + 'px'; d.style.top = (pos.y - 170) + 'px'; d.style.setProperty('--card-w', '112px');
+    d.innerHTML = Art.cardFace(e.card); d.style.transition = 'transform .5s, opacity .6s'; d.style.transform = 'scale(.4)'; d.style.opacity = '0';
+    document.body.appendChild(d); SND.play('cardPlay');
+    const cat = R.CARDS[e.card].cat; const glow = Art.CAT[cat].glow;
+    requestAnimationFrame(() => { d.style.transform = 'scale(1)'; d.style.opacity = '1'; d.style.filter = `drop-shadow(0 0 18px ${glow})`; });
+    this.particles(pos.x, pos.y - 100, glow, cat);
+    setTimeout(() => { d.style.transform = 'scale(.6) translateY(60px)'; d.style.opacity = '0'; }, 1500); setTimeout(() => d.remove(), 2200);
+    if (e.p !== this.me) this.toast(v.players[e.p].name + ': ' + R.CARDS[e.card].name);
+  };
+  GameUI.prototype.reveal = function (key, caption) {
+    const c = R.CARDS[key]; const back = Art.BACKS[c.deck];
+    this.revealQ = (this.revealQ || Promise.resolve()).then(() => new Promise(res => {
+      const d = el('div', 'reveal'); d.innerHTML = `<div class="rv"><div class="card-face img"><img src="${back}" alt=""></div></div><div class="cap">${esc(caption)}</div>`;
+      document.body.appendChild(d); const rv = d.querySelector('.rv'); SND.play('cardFlip');
+      rv.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
+      setTimeout(() => {
+        const half = rv.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+        half.onfinish = () => { rv.innerHTML = Art.cardFace(key); half.cancel(); rv.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
+          const r = d.getBoundingClientRect(); this.particles(r.left + r.width / 2, r.top + r.height / 2, (Art.CAT[c.cat] || Art.CAT.ozel).glow, c.cat); };
+      }, 550);
+      setTimeout(() => { d.classList.add('out'); setTimeout(() => { d.remove(); res(); }, 600); }, 3000);
+    }));
+  };
+  GameUI.prototype.particles = function (x, y, color, cat) {
+    const n = 26; for (let i = 0; i < n; i++) {
+      const p = el('div', 'particle'); const sz = 4 + Math.random() * 7; p.style.width = sz + 'px'; p.style.height = (cat === 'denizcilik' ? sz * 1.6 : sz) + 'px';
+      p.style.background = cat === 'insaat' && i % 2 ? '#8a6a44' : color; p.style.left = x + 'px'; p.style.top = y + 'px'; p.style.boxShadow = `0 0 8px ${color}`;
+      if (cat === 'saldiri' && i % 3 === 0) { p.style.background = 'rgba(80,70,60,.7)'; p.style.boxShadow = 'none'; p.style.width = p.style.height = (12 + Math.random() * 14) + 'px'; }
+      document.body.appendChild(p);
+      const a = Math.random() * Math.PI * 2, r = 50 + Math.random() * 120, dx = Math.cos(a) * r, dy = Math.sin(a) * r - 40;
+      p.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${dx}px,${dy + (cat === 'denizcilik' ? 80 : 0)}px) scale(.3)`, opacity: 0 }], { duration: 900 + Math.random() * 700, easing: 'cubic-bezier(.2,.8,.3,1)' }).onfinish = () => p.remove();
+    }
+  };
+
+  // ------------------------------------------------------------------ gönderim
+  GameUI.prototype.send = function (action) {
+    if (this.busy) return Promise.resolve({ ok: false, error: 'Bekleniyor…' });
+    if (this.tutorial && this.tutorial.block && this.tutorial.block(action)) return Promise.resolve({ ok: false });
+    this.busy = true;
+    return this.ctrl.send(action).then(r => { this.busy = false; if (!r.ok && r.error) this.toast(r.error, 'err'); if (r.ok && this.tutorial) this.tutorial.onAction(action); return r; });
+  };
+
+  // ------------------------------------------------------------------ harita etkileşimi (kaydırma, yakınlaştırma, dokunma)
+  GameUI.prototype.bindCanvas = function () {
+    const cv = $('#board'), pts = new Map(); let pinch = null, moved = false, start = null;
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) { moved = false; start = { x: e.clientX, y: e.clientY }; }
+      if (pts.size === 2) { const [a, b] = Array.from(pts.values()); pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; moved = true; }
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId) || this.dragging) return; const prev = pts.get(e.pointerId); const cur = { x: e.clientX, y: e.clientY }; pts.set(e.pointerId, cur);
+      if (pts.size === 2 && pinch) { const [a, b] = Array.from(pts.values()); const d = Math.hypot(a.x - b.x, a.y - b.y); const r = cv.getBoundingClientRect(); this.board.zoomAt(d / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); pinch.d = d; return; }
+      if (pts.size === 1) { if (!moved && Math.hypot(cur.x - start.x, cur.y - start.y) > 7) moved = true; if (moved) { this.board.pan(cur.x - prev.x, cur.y - prev.y); this.closeRadial(); } }
+    });
+    const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
+      if (pts.size === 0 && !moved) { const r = cv.getBoundingClientRect(); this.tap(e.clientX - r.left, e.clientY - r.top, e.clientX, e.clientY); } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); this.board.zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    const mm = $('#minimap');
+    mm.addEventListener('pointerdown', e => { const r = mm.getBoundingClientRect(); const w = this.board.minimapToWorld(mm, e.clientX - r.left, e.clientY - r.top);
+      let best = null, bd = 1e9; window.IssizBoard.ALL_ISL.forEach((isl, i) => { const c = window.IssizBoard.CENTERS[R.cellId(isl.c, isl.r)]; const d = Math.hypot(c.x - w.x, c.y - w.y); if (d < bd) { bd = d; best = i; } });
+      if (bd < 200) this.board.focusIsland(best); else this.board.focus(w.x, w.y); });
+    document.addEventListener('gesturestart', e => e.preventDefault());
+  };
+  GameUI.prototype.bindStatic = function () {
+    $('#bell').onclick = () => this.endTurn();
+    $('#btn-log').onclick = () => { const lp = $('#logpanel'); lp.classList.toggle('hidden'); if (!lp.classList.contains('hidden')) this.renderLog(); };
+    $('#logpanel .close').onclick = () => $('#logpanel').classList.add('hidden');
+    $('#btn-home').onclick = () => this.view && this.board.focusIsland(this.view.players[this.me].island);
+    $('#btn-menu').onclick = () => this.app.gameMenu();
+    $('#mode-cancel').onclick = () => { this.clearMode(); SND.play('click'); };
+    $('#mode-ok').onclick = () => this.modeOk();
+    window.addEventListener('keydown', e => { if (e.key === 'Escape') { this.clearMode(); this.closeRadial(); } });
+  };
+  GameUI.prototype.tap = function (sx, sy, cx, cy) {
+    if (!this.view) return; this.closeInfo();
+    const ship = this.board.shipAtScreen(sx, sy), cell = this.board.cellAt(sx, sy);
+    if (this.mode && this.mode.tap) { this.mode.tap(cell, ship); return; }
+    if (!$('#radial').classList.contains('hidden')) { this.closeRadial(); return; }
+    if (ship) { this.shipMenu(ship, cx, cy); return; }
+    if (cell >= 0) { const st = R.structAt(this.view, cell); if (st) { if (st.type === 'liman' && st.owner === this.me && this.myTurn()) { const waiting = this.view.ships.filter(s => s.inPort === st.id); if (waiting.length) { this.shipMenu(waiting[0], cx, cy); return; } } this.structInfo(st, cx, cy); } }
+  };
+
+  // ------------------------------------------------------------------ halka menü ve bilgi kutuları
+  GameUI.prototype.closeRadial = function () { $('#radial').classList.add('hidden'); if (this.board) this.board.selShip = null; };
+  GameUI.prototype.closeInfo = function () { $('#infobox').classList.add('hidden'); };
+  GameUI.prototype.shipMenu = function (sh, cx, cy) {
+    const v = this.view, mine = sh.owner === this.me, p = v.players[this.me];
+    this.board.selShip = sh.id;
+    const rad = $('#radial'); rad.innerHTML = ''; rad.classList.remove('hidden');
+    const W = window.innerWidth, H = window.innerHeight; cx = Math.max(90, Math.min(W - 90, cx)); cy = Math.max(120, Math.min(H - 200, cy));
+    rad.style.left = cx + 'px'; rad.style.top = cy + 'px';
+    const owner = v.players[sh.owner]; const guarded = (sh.shield ? ' · Filo Koruması' : '') + (sh.frozen ? ' · Ablukada' : '') + (sh.slow ? ' · Yavaş' : '');
+    rad.appendChild(el('div', 'rinfo', `${esc(owner.name)} · Dayanıklılık ${sh.hp}/${R.SHIP_HP}${guarded}${sh.mustRetreat && sh.blockading == null ? ' · Geri çekilmeli!' : ''}${sh.blockading != null ? ' · Abluka' : ''}${sh.cell == null ? ' · Limanda' : ''}`));
+    const items = [];
+    if (mine && this.myTurn()) {
+      if (sh.cell == null) {
+        const port = v.structures.find(s => s.id === sh.inPort);
+        const why = !this.baseFree() ? 'Temel hamle yok' : R.shipMoveBlock(v, sh) ? 'Engelli' : !R.portUsable(v, port) ? 'İskele kapalı' : !R.launchCells(v, sh).length ? 'Çıkış dolu' : null;
+        items.push({ ic: '⛵', t: 'Denize Aç', dis: why, fn: () => this.modeLaunch(sh) });
+      } else {
+        const rng = R.moveRange(v, sh, R.MOVE_RANGE); const reach = R.reachable(v, sh, rng); const blk = R.shipMoveBlock(v, sh);
+        items.push({ ic: '➤', t: 'Hareket', dis: !this.baseFree() ? 'Temel hamle yok' : blk ? (sh.frozen ? 'Ablukada' : 'Fırtına') : !Object.keys(reach).length ? 'Yol kapalı' : null, fn: () => this.modeMove(sh, rng) });
+        const tg = v.ships.filter(o => o.owner !== this.me && o.cell != null && R.neighbors(sh.cell).includes(o.cell));
+        items.push({ ic: '💥', t: 'Saldırı', dis: p.stage < 3 ? '3. aşama' : !this.baseFree() ? 'Temel hamle yok' : !tg.length ? 'Komşu hedef yok' : null, fn: () => this.modeAttack(sh, tg) });
+        const ports = R.blockadeTargets(v, sh);
+        items.push({ ic: '⛓', t: 'Abluka', dis: p.stage < 3 ? '3. aşama' : !this.baseFree() ? 'Temel hamle yok' : !ports.length ? 'Liman yanı değil' : null, fn: () => this.send({ type: 'blockade', ship: sh.id, port: ports[0].id }).then(r => r.ok && this.closeRadial()) });
+      }
+    }
+    items.push({ ic: 'ℹ', t: 'Bilgi', fn: () => { this.closeRadial(); this.shipInfo(sh, cx, cy); } });
+    items.push({ ic: '✕', t: 'İptal', fn: () => this.closeRadial() });
+    const n = items.length, R0 = 74;
+    items.forEach((it, i) => {
+      const a = -Math.PI / 2 + (i - (n - 1) / 2) * (Math.PI / 4.2); const b = el('button', '', `<b>${it.ic}</b>${it.t}`);
+      b.style.left = Math.cos(a) * R0 + 'px'; b.style.top = Math.sin(a) * R0 + 'px'; b.style.animationDelay = i * 30 + 'ms';
+      if (it.dis) { b.disabled = true; b.title = it.dis; b.innerHTML = `<b>${it.ic}</b>${it.t}<br><small style="font-size:8px">${it.dis}</small>`; }
+      b.onclick = ev => { ev.stopPropagation(); SND.play('click'); it.fn(); }; rad.appendChild(b);
+    });
+  };
+  GameUI.prototype.info = function (html, cx, cy) {
+    const b = $('#infobox'); b.innerHTML = '<button class="close">×</button>' + html; b.classList.remove('hidden');
+    const W = window.innerWidth, H = window.innerHeight; b.style.left = Math.min(W - 290, Math.max(8, cx + 14)) + 'px'; b.style.top = Math.min(H - 220, Math.max(60, cy - 40)) + 'px';
+    b.querySelector('.close').onclick = () => this.closeInfo();
+  };
+  GameUI.prototype.shipInfo = function (sh, cx, cy) {
+    const v = this.view, o = v.players[sh.owner];
+    this.info(`<h4>${esc(o.name)} kaptanın gemisi</h4>Dayanıklılık: <b>${sh.hp}/${R.SHIP_HP}</b><br>${sh.cell == null ? 'Limanda bekliyor.' : 'Denizde.'}${sh.shield ? '<br>Filo Koruması: bir sonraki deniz saldırısına karşı korunuyor.' : ''}${sh.safe ? '<br>Güvenli Geçiş: engelleme kartlarından korunuyor.' : ''}${sh.frozen ? '<br><b>Deniz Ablukası:</b> sonraki deniz hamlesini yapamaz.' : ''}${sh.slow ? '<br><b>Gemi Engeli:</b> sonraki hareketinde en fazla 1 birim.' : ''}${sh.blockading != null ? '<br>Bir limanı abluka altında tutuyor.' : ''}${sh.mustRetreat && sh.blockading == null ? '<br><b>Rakip kıyısında:</b> sahibi bir sonraki turunda geri çekmezse gemi kaybedilir (−5).' : ''}`, cx, cy);
+  };
+  GameUI.prototype.structInfo = function (st, cx, cy) {
+    const v = this.view, o = v.players[st.owner], nm = { ev: 'Ev', yol: 'Yol', liman: 'Liman', tersane: 'Tersane' }[st.type];
+    let h = `<h4>${nm} · ${esc(o.name)}</h4>Puan değeri: +${R.POINTS[st.type]}${st.damaged ? '<br><b style="color:#9b2a1f">Hasarlı:</b> puanı ve görev sayımı askıda; Acil Onarım ile onarılır.' : ''}${st.pending ? '<br><b>İnşaat Sabotajı:</b> puanı sahibinin sonraki turunda aktif olur.' : ''}${st.shield ? '<br>Kıyı Savunması: bir sonraki sabotaja karşı korunuyor.' : ''}`;
+    if (st.type === 'liman') {
+      const waiting = v.ships.filter(s => s.inPort === st.id).length, yard = R.playerStructs(v, st.owner, 'tersane', true).length;
+      const bl = R.portBlockaded(v, st);
+      h += `<br>İskelede bekleyen gemi: <b>${waiting}</b><br>Üretim: ${yard ? 'hasarsız tersane var' : 'tersane gerekli'}${bl ? '<br><b style="color:#9b2a1f">Abluka altında:</b> üretim ve denize açılma yapılamaz.' : '<br>Abluka yok.'}`;
+    }
+    this.info(h, cx, cy);
+  };
+
+  // ------------------------------------------------------------------ kipler (çok adımlı işlemler)
+  GameUI.prototype.setMode = function (m) {
+    this.mode = m; this.closeRadial(); $('#modebar').classList.remove('hidden'); $('#mode-text').textContent = m.text; $('#mode-ok').classList.toggle('hidden', !m.ok);
+    this.board.hl = m.hl || {}; this.board.highlightShip = m.hs || null; this.board.pending = m.placed ? m.placed.map(b => ({ type: b.type, cell: b.cell, color: this.myColor() })) : [];
+    this.renderInventory(); this.renderHand();
+  };
+  GameUI.prototype.clearMode = function () {
+    this.mode = null; $('#modebar').classList.add('hidden'); if (this.board) { this.board.hl = {}; this.board.highlightShip = null; this.board.pending = []; this.board.ghost = null; this.board.selShip = null; }
+    if (this.view) { this.renderInventory(); this.renderHand(); }
+  };
+  GameUI.prototype.modeOk = function () { if (this.mode && this.mode.okFn) this.mode.okFn(); };
+  GameUI.prototype.myColor = function () { return R.FACTIONS[this.view.players[this.me].faction].color; };
+  GameUI.prototype.modeMove = function (sh, range, card, token) {
+    const reach = R.reachable(this.view, sh, range); const hl = {}; Object.keys(reach).forEach(c => hl[c] = 'move');
+    this.setMode({ kind: 'move', text: (card ? R.CARDS[card].name + ': ' : token ? 'Filo Desteği: ' : '') + 'geminin gideceği yeri seç (en fazla ' + range + ' deniz birimi).', hl, card,
+      tap: (cell) => { if (cell < 0 || hl[cell] == null) { this.toast('Gemi oraya ulaşamaz.', 'err'); return; }
+        const a = card ? { type: 'card', card, params: { ship: sh.id, cell } } : token ? { type: 'token', token: token.id, params: { ship: sh.id, cell } } : { type: 'move', ship: sh.id, cell };
+        this.send(a).then(r => { if (r.ok) this.clearMode(); }); } });
+    this.board.selShip = sh.id;
+  };
+  GameUI.prototype.modeTwoLeg = function (sh, card) {
+    const v = this.view; const first = R.reachable(v, sh, R.moveRange(v, sh, 2)); const hl = {}; Object.keys(first).forEach(c => hl[c] = 'move'); let leg1 = null;
+    const m = { kind: 'two', card, ok: true, text: 'Ek Manevra: ilk hareketin hedefini seç.', hl,
+      tap: cell => { if (hl[cell] == null) return this.toast('Işıklı alanlardan birini seç.', 'err');
+        if (leg1 == null) { leg1 = cell; const sim = R.clone(v); const ss = sim.ships.find(x => x.id === sh.id); ss.cell = cell; ss.slow = 0; const r2 = R.reachable(sim, ss, 2); m.hl = {}; Object.keys(r2).forEach(c => m.hl[c] = 'move'); hl2 = m.hl; m.text = 'Ek Manevra: ikinci hareketin hedefini seç (ya da “Tamam”).'; this.board.pending = []; this.setMode(m); return; }
+        this.send({ type: 'card', card, params: { ship: sh.id, cells: [leg1, cell] } }).then(r => r.ok && this.clearMode()); },
+      okFn: () => { if (leg1 == null) return this.toast('Önce ilk hedefi seç.', 'err'); this.send({ type: 'card', card, params: { ship: sh.id, cells: [leg1] } }).then(r => r.ok && this.clearMode()); } };
+    let hl2 = null; m.tap = ((orig) => cell => { if (leg1 != null && (!m.hl || m.hl[cell] == null)) return this.toast('Işıklı alanlardan birini seç.', 'err'); orig(cell); })(m.tap);
+    this.setMode(m); this.board.selShip = sh.id;
+  };
+  GameUI.prototype.modeRota = function (sh, card) {
+    const v = this.view; const r = R.reachable(v, sh, R.moveRange(v, sh, 2)); let dest = null;
+    const m = { kind: 'rota', card, text: 'Rota Değişikliği: önce hedefi seç.', hl: {} }; Object.keys(r).forEach(c => m.hl[c] = 'move');
+    m.tap = cell => {
+      if (dest == null) { if (m.hl[cell] == null) return this.toast('Işıklı alanlardan birini seç.', 'err'); dest = cell; m.hl = {}; R.neighbors(cell).filter(n => R.isSea(n) && (!R.shipAt(v, n) || R.shipAt(v, n).id === sh.id)).forEach(n => m.hl[n] = 'move'); m.text = 'Rota Değişikliği: 1 deniz birimi daha, farklı bir yöne.'; this.setMode(m); return; }
+      if (m.hl[cell] == null) return this.toast('Hedefin yanındaki bir alanı seç.', 'err');
+      this.send({ type: 'card', card, params: { ship: sh.id, cell: dest, extra: cell } }).then(rr => { if (rr.ok) this.clearMode(); else { dest = null; m.hl = {}; Object.keys(r).forEach(c => m.hl[c] = 'move'); m.text = 'Rota Değişikliği: önce hedefi seç.'; this.setMode(m); } });
+    };
+    this.setMode(m); this.board.selShip = sh.id;
+  };
+  GameUI.prototype.modeLaunch = function (sh) {
+    const cells = R.launchCells(this.view, sh); const hl = {}; cells.forEach(c => hl[c] = 'move');
+    this.setMode({ kind: 'launch', text: 'Geminin açılacağı deniz alanını seç.', hl, tap: cell => { if (!hl[cell]) return this.toast('Limanın yanındaki boş deniz alanlarından birini seç.', 'err'); this.send({ type: 'launch', ship: sh.id, cell }).then(r => r.ok && this.clearMode()); } });
+  };
+  GameUI.prototype.modeAttack = function (sh, targets) {
+    const hs = {}; targets.forEach(t => hs[t.id] = 'target');
+    this.setMode({ kind: 'attack', text: 'Saldırılacak rakip gemiyi seç.', hs, tap: (cell, ship) => { if (!ship || !hs[ship.id]) return this.toast('Komşu altıgendeki bir rakip gemi seç.', 'err'); this.send({ type: 'attack', ship: sh.id, target: ship.id }).then(r => r.ok && this.clearMode()); } });
+    this.board.selShip = sh.id;
+  };
+  GameUI.prototype.modeSeaCell = function (label, cells, onPick) {
+    const hl = {}; cells.forEach(c => hl[c] = 'move');
+    this.setMode({ kind: 'sea', text: label, hl, card: this.pendingCard, tap: cell => { if (!hl[cell]) return this.toast('Işıklı deniz alanlarından birini seç.', 'err'); onPick(cell); } });
+  };
+  GameUI.prototype.modePlace = function (src, key, slots) {
+    const p = this.view.players[this.me];
+    const allowed = Array.from(new Set(slots.flatMap(s => s.split('|'))));
+    const token = src === 'token' ? key : null, card = src === 'card' ? key : null;
+    const name = card ? R.CARDS[card].name : (R.CARDS[token.src] ? R.CARDS[token.src].name : 'Ödül');
+    const m = { kind: 'place', src, slots, allowed, placed: [], card, hl: {}, text: `${name}: ${slots.length > 1 ? slots.length + ' yapıyı' : 'yapıyı'} minyatürü sürükleyerek yerleştir (0/${slots.length}).` };
+    m.fits = (type) => { const rest = slots.slice(); m.placed.forEach(b => { const i = rest.findIndex(s => s.split('|').includes(b.type)); if (i >= 0) rest.splice(i, 1); }); return rest.some(s => s.split('|').includes(type)); };
+    m.add = (type, cell) => {
+      if (card === 's1_yol_genisletme' && m.placed.length === 1 && !R.neighbors(m.placed[0].cell).includes(cell)) return this.toast('İkinci yol ilkine bağlantılı (komşu) olmalı.', 'err');
+      m.placed.push({ type, cell }); SND.play('build');
+      if (m.placed.length === slots.length) {
+        const b = m.placed.slice(); let a;
+        if (token) a = { type: 'token', token: token.id, params: { kind: b[0].type, cell: b[0].cell } };
+        else if (slots.length === 1) a = { type: 'card', card, params: { kind: b[0].type, cell: b[0].cell } };
+        else a = { type: 'card', card, params: { builds: b } };
+        this.send(a).then(r => { if (r.ok) this.clearMode(); else { m.placed = []; this.setMode(m); } });
+      } else { m.text = `${name}: ${slots.length} yapıyı yerleştir (${m.placed.length}/${slots.length}).`; this.setMode(m); }
+    };
+    this.setMode(m);
+  };
+  GameUI.prototype.modeMulti = function (card, max) {
+    const v = this.view; const ships = R.playerShips(v, this.me).filter(s => s.cell != null);
+    const m = { kind: 'multi', card, moves: [], sel: null, ok: true, text: R.CARDS[card].name + ': bir gemi seç, sonra hedefini seç (en fazla ' + max + ' gemi). Bitince “Tamam”.', hs: {} };
+    ships.forEach(s => m.hs[s.id] = 'move'); const sim = R.clone(v);
+    m.tap = (cell, ship) => {
+      if (ship && ship.owner === this.me && ship.cell != null && !m.moves.some(x => x.ship === ship.id) && m.moves.length < max) { m.sel = ship.id; const ss = sim.ships.find(x => x.id === ship.id); const reach = R.reachable(sim, ss, R.moveRange(sim, ss, 2)); m.hl = {}; Object.keys(reach).forEach(c => m.hl[c] = 'move'); this.board.selShip = ship.id; this.setMode(m); return; }
+      if (m.sel != null && m.hl && m.hl[cell]) { m.moves.push({ ship: m.sel, cell }); sim.ships.find(x => x.id === m.sel).cell = cell; delete m.hs[m.sel]; m.sel = null; m.hl = {}; m.text = `${R.CARDS[card].name}: ${m.moves.length}/${max} gemi hazır.` + (m.moves.length < max ? ' Başka gemi seç ya da “Tamam”.' : ' “Tamam”a bas.'); this.setMode(m); }
+    };
+    m.okFn = () => { if (!m.moves.length) return this.toast('En az bir gemi hareketi seç.', 'err'); this.send({ type: 'card', card, params: { moves: m.moves } }).then(r => r.ok && this.clearMode()); };
+    this.setMode(m);
+  };
+  GameUI.prototype.miniDown = function (e, type, node) {
+    e.preventDefault(); const why = this.lockReason(type);
+    if (why) { node.classList.add('show-why'); setTimeout(() => node.classList.remove('show-why'), 1600); SND.play('error'); return; }
+    if (this.dragging) return;
+    const v = this.view, placing = this.mode && this.mode.kind === 'place';
+    if (placing && !this.mode.fits(type)) { this.toast('Bu yuva için ' + TYPE_NAME[type] + ' kullanılamaz.', 'err'); return; }
+    if (this.mode && !placing) this.clearMode();
+    let valid = {};
+    if (type === 'gemi') { R.MAP.land[v.players[this.me].island].forEach(c => valid[c] = 'ok'); }
+    else R.buildableCells(v, this.me, type, placing ? this.mode.placed : null).forEach(c => valid[c] = 'ok');
+    this.board.hl = Object.assign({}, valid);
+    const g = el('div', 'drag-mini', `<img src="${MINI[type]}" alt="">`); $('#drag-layer').appendChild(g);
+    const startRect = node.getBoundingClientRect();
+    const move = (x, y) => { g.style.left = x + 'px'; g.style.top = y + 'px'; const r = $('#board').getBoundingClientRect(); const cell = this.board.cellAt(x - r.left, y - r.top);
+      const ok = cell >= 0 && valid[cell] != null; g.style.transform = `scale(${ok ? 1.12 : 1}) rotate(${ok ? 0 : -6}deg)`;
+      this.board.ghost = cell >= 0 && R.MAP.terrain[cell] === v.players[this.me].island ? { type, cell, valid: ok, color: this.myColor() } : null; return { cell, ok }; };
+    let last = move(e.clientX, e.clientY); this.dragging = true; SND.play('click');
+    const mv = ev => { last = move(ev.clientX, ev.clientY); };
+    const upFn = ev => {
+      document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', upFn); document.removeEventListener('pointercancel', upFn);
+      this.dragging = false; this.board.ghost = null; if (!placing) this.board.hl = {}; else this.board.hl = this.mode ? this.mode.hl : {};
+      if (last.ok) {
+        g.remove();
+        if (placing) { this.mode.add(type, last.cell); return; }
+        if (type === 'gemi') this.send({ type: 'produce' }); else this.send({ type: 'build', kind: type, cell: last.cell });
+      } else {
+        g.classList.add('returning'); g.style.left = (startRect.left + startRect.width / 2) + 'px'; g.style.top = (startRect.top + startRect.height / 2 + 20) + 'px'; g.style.opacity = '0.2'; setTimeout(() => g.remove(), 380);
+        if (last.cell >= 0) this.toast(type === 'gemi' ? 'Gemiyi kendi adana bırak.' : (R.canBuildAt(v, this.me, type, last.cell, placing ? this.mode.placed : null) || 'Buraya yerleştirilemez.'), 'err');
+      }
+    };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', upFn); document.addEventListener('pointercancel', upFn);
+  };
+
+  // ------------------------------------------------------------------ kart: inceleme / sürükleme / hedef
+  GameUI.prototype.cardUseReason = function (k) {
+    const v = this.view, t = v.turn, p = v.players[this.me], c = R.CARDS[k];
+    if (c.reactive) return c.name + ' bir tepki kartıdır: sana saldırıldığında kendiliğinden kullanılır.';
+    if (!this.myTurn()) return 'Sıra sende değil.';
+    if (t.cardUsed) return 'Bir turda yalnızca bir strateji kartı kullanabilirsin.';
+    if (p.fx.cardBlocked) return 'Tedarik Kesintisi: bu tur gelişim kartı kullanamazsın.';
+    if (t.drawnAfterBase && t.drawnKey === k) return 'Temel hamleden sonra çektiğin kartı aynı tur kullanamazsın.';
+    if (!c.free && t.actions <= 0) return 'Bu tur temel hamleni yaptın.';
+    if (c.deck > p.stage) return 'Bu kart henüz senin aşamanda kullanılamaz.';
+    return null;
+  };
+  GameUI.prototype.cardDown = function (e, k, node) {
+    e.preventDefault(); if (this.dragging || this.animating) return;
+    const sx = e.clientX, sy = e.clientY; let drag = null;
+    const mv = ev => {
+      if (!drag && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) drag = this.startCardDrag(k, node, ev);
+      if (drag) drag.move(ev.clientX, ev.clientY);
+    };
+    const up = ev => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+      if (drag) drag.drop(ev.clientX, ev.clientY); else this.zoomCard(k); };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  };
+  GameUI.prototype.zoomCard = function (k) {
+    const why = this.cardUseReason(k);
+    this.app.modal(R.CARDS[k].name, `<div class="zoom-card">${Art.cardFace(k)}</div><p class="note" style="text-align:center">${why ? '⚠ ' + why : 'Kullanmak için kartı tutup haritadaki uygun hedefe sürükle.'}</p>`);
+  };
+  GameUI.prototype.cardTargets = function (k) {
+    const v = this.view, me = this.me, p = v.players[me]; const cells = {}, ships = {};
+    const own = R.MAP.land[p.island], rivals = v.players.filter(o => o.idx !== me);
+    const mySea = R.playerShips(v, me).filter(s => s.cell != null);
+    const rivalAt = cell => rivals.find(o => R.MAP.land[o.island].includes(cell));
+    const markRivals = () => rivals.forEach(o => R.MAP.land[o.island].forEach(c => cells[c] = 'target'));
+    let resolve = () => null;
+    if (PLACE_CARDS[k]) { own.forEach(c => cells[c] = 'ok'); resolve = cell => cells[cell] ? { mode: () => this.modePlace('card', k, PLACE_CARDS[k]) } : null; }
+    else if (k === 's1_insaat_destegi' || k === 's1_asama_odulu' || k === 's3_hizli_gemi_uretimi' || k === 's3_cifte_uretim' || k === 's3_deniz_kesfi') { own.forEach(c => cells[c] = 'ok'); resolve = cell => cells[cell] ? { params: {} } : null; }
+    else if (k === 's1_yol_engeli') { markRivals(); resolve = cell => { const o = rivalAt(cell); return o ? { params: { target: o.idx } } : null; }; }
+    else if (k === 's2_insaat_gecikmesi') { markRivals(); resolve = cell => { const o = rivalAt(cell); return o ? { mode: () => this.pickType(k, o) } : null; }; }
+    else if (/acil_onarim/.test(k)) { R.playerStructs(v, me).filter(s => s.damaged && (k !== 's1_acil_onarim' || ['ev', 'yol'].includes(s.type))).forEach(s => cells[s.cell] = 'ok'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
+    else if (/yapi_sabotaji/.test(k)) { v.structures.filter(s => s.owner !== me && !s.damaged && (k !== 's1_yapi_sabotaji' || ['ev', 'yol'].includes(s.type))).forEach(s => cells[s.cell] = 'target'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
+    else if (k === 's2_kiyi_savunmasi') { R.playerStructs(v, me).filter(s => s.type === 'liman' || s.type === 'tersane').forEach(s => cells[s.cell] = 'ok'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
+    else if (k === 's2_gemi_uretim_destegi') { const pt = R.productionPort(v, me); if (pt) R.neighbors(pt.cell).filter(n => R.isSea(n) && !R.shipAt(v, n)).forEach(c => cells[c] = 'move'); resolve = cell => cells[cell] ? { params: { cell } } : null; }
+    else if (k === 's3_hizli_seyir') { mySea.forEach(s => ships[s.id] = 'move'); resolve = (c, ship) => ship && ships[ship.id] ? { mode: () => this.modeMove(ship, R.moveRange(v, ship, 4), k) } : null; }
+    else if (k === 's3_ek_manevra') { mySea.forEach(s => ships[s.id] = 'move'); resolve = (c, ship) => ship && ships[ship.id] ? { mode: () => this.modeTwoLeg(ship, k) } : null; }
+    else if (k === 's3_rota_degisikligi') { mySea.forEach(s => ships[s.id] = 'move'); resolve = (c, ship) => ship && ships[ship.id] ? { mode: () => this.modeRota(ship, k) } : null; }
+    else if (k === 's3_filo_hareketi') { mySea.forEach(s => ships[s.id] = 'move'); own.forEach(c => cells[c] = 'ok'); resolve = (c, ship) => (ship && ships[ship.id]) || cells[c] ? { mode: () => this.modeMulti(k, 2) } : null; }
+    else if (k === 's3_guvenli_gecis' || k === 's3_filo_korumasi') { R.playerShips(v, me).forEach(s => ships[s.id] = 'move'); resolve = (c, ship) => ship && ships[ship.id] ? { params: { ship: ship.id } } : null; }
+    else if (k === 's3_deniz_ablukasi' || k === 's3_gemi_engeli') { v.ships.filter(s => s.owner !== me && s.cell != null).forEach(s => ships[s.id] = 'target'); resolve = (c, ship) => ship && ships[ship.id] ? { params: { ship: ship.id } } : null; }
+    else if (k === 's3_liman_baskini') { v.structures.filter(s => s.type === 'liman' && s.owner !== me && !s.damaged && mySea.some(sh => R.MAP.zone[v.players[s.owner].island].includes(sh.cell))).forEach(s => cells[s.cell] = 'target');
+      resolve = cell => { if (!cells[cell]) return null; const pt = R.structAt(v, cell); const sh = mySea.find(x => R.MAP.zone[v.players[pt.owner].island].includes(x.cell)); return { params: { port: pt.id, ship: sh.id } }; }; }
+    return { cells, ships, resolve };
+  };
+  GameUI.prototype.pickType = function (k, rival) {
+    this.app.modal(R.CARDS[k].name, `<p class="note">${esc(rival.name)} kaptanın bir sonraki turda inşa edemeyeceği yapı türünü seç.</p><div class="row" style="justify-content:center">${['ev', 'yol', 'liman', 'tersane'].map(t => `<button class="plaque sm" data-t="${t}"><span>${TYPE_NAME[t] === 'Liman' ? 'İskele' : TYPE_NAME[t]}</span></button>`).join('')}</div>`);
+    document.querySelectorAll('#modal-body [data-t]').forEach(b => b.onclick = () => { this.app.closeModal(); this.send({ type: 'card', card: k, params: { target: rival.idx, kind: b.dataset.t } }); });
+  };
+  GameUI.prototype.startCardDrag = function (k, node, ev) {
+    this.closeRadial(); this.closeInfo(); if (this.mode) this.clearMode();
+    const why = this.cardUseReason(k);
+    if (R.CARDS[k].reactive) { this.toast(why, 'err'); return { move() { }, drop() { } }; }
+    if (why) this.toast(why, 'err');
+    const spec = why ? { cells: {}, ships: {}, resolve: () => null } : this.cardTargets(k);
+    if (!why && !Object.keys(spec.cells).length && !Object.keys(spec.ships).length) this.toast(R.CARDS[k].name + ': şu an uygun hedef yok.', 'err');
+    this.board.hl = spec.cells; this.board.highlightShip = spec.ships;
+    const r0 = node.getBoundingClientRect();
+    const d = el('div', 'drag-card', Art.cardFace(k)); $('#drag-layer').appendChild(d);
+    node.style.visibility = 'hidden'; this.hiddenCard = k; this.dragging = true; SND.play('cardSlide');
+    let lx = ev.clientX, vx = 0;
+    const self = this;
+    function place(x, y) { vx = vx * 0.7 + (x - lx) * 0.3; lx = x; d.style.left = (x - r0.width / 2) + 'px'; d.style.top = (y - r0.height * 0.3) + 'px'; d.style.transform = `rotate(${Math.max(-18, Math.min(18, vx * 1.2))}deg) scale(1.08)`; d.style.filter = `drop-shadow(${8 + vx * 0.2}px 22px 14px rgba(0,0,0,.45))`; }
+    place(ev.clientX, ev.clientY);
+    return {
+      move: (x, y) => place(x, y),
+      drop: (x, y) => {
+        self.dragging = false; const r = $('#board').getBoundingClientRect(); const sx = x - r.left, sy = y - r.top;
+        const over = el => { const rr = el.getBoundingClientRect(); return x >= rr.left && x <= rr.right && y >= rr.top && y <= rr.bottom; };
+        let res = null;
+        if (!why && !over($('#tray')) && !over($('#players'))) res = spec.resolve(self.board.cellAt(sx, sy), self.board.shipAtScreen(sx, sy));
+        self.board.hl = {}; self.board.highlightShip = null;
+        const back = () => { d.classList.add('returning'); d.style.left = r0.left + 'px'; d.style.top = r0.top + 'px'; d.style.transform = 'rotate(0)'; setTimeout(() => { d.remove(); self.hiddenCard = null; node.style.visibility = ''; self.renderHand(); }, 360); };
+        if (!res) { back(); if (!why && !over($('#tray'))) self.toast('Kartı ışıklı hedeflerden birine bırak.', 'err'); return; }
+        if (res.mode) { back(); self.pendingCard = k; setTimeout(() => res.mode(), 380); return; }
+        const action = { type: 'card', card: k, params: res.params };
+        const err = R.test(self.view, self.me, action);
+        if (err) { back(); self.toast(err, 'err'); return; }
+        d.style.transition = 'transform .3s, opacity .3s'; d.style.transform = 'scale(1.3)'; d.style.opacity = '0';
+        self.send(action).then(rr => { d.remove(); self.hiddenCard = null; node.style.visibility = ''; self.renderHand(); });
+      }
+    };
+  };
+  GameUI.prototype.useToken = function (tk) {
+    if (!this.myTurn()) return this.toast('Ödül hakkını kendi turunda kullanabilirsin.', 'err');
+    if (this.mode) this.clearMode(); const v = this.view, me = this.me;
+    if (tk.kind === 'build') return this.modePlace('token', tk, [tk.types.join('|')]);
+    if (tk.kind === 'produce') return this.send({ type: 'token', token: tk.id, params: {} });
+    if (tk.kind === 'move') { const ships = R.playerShips(v, me).filter(s => s.cell != null); if (!ships.length) return this.toast('Denizde gemin yok.', 'err');
+      const hs = {}; ships.forEach(s => hs[s.id] = 'move');
+      return this.setMode({ kind: 'tokmove', text: 'Filo Desteği: hareket ettirilecek gemini seç.', hs, tap: (cell, ship) => { if (ship && hs[ship.id]) this.modeMove(ship, R.moveRange(v, ship, 2), null, tk); } }); }
+    if (tk.kind === 'trade') { const rivals = v.players.filter(o => o.idx !== me && o.handCount > 0); const hand = v.players[me].hand; if (!rivals.length || !hand.length) return this.toast('Takas için kart yok.', 'err');
+      this.app.modal('Ticaret Avantajı', `<p class="note">Vereceğin kartı ve takas yapacağın kaptanı seç. Karşılığında onun elinden rastgele bir kart alırsın.</p><div class="choice-row">${hand.map(k => `<div class="opt" data-k="${k}">${Art.cardFace(k)}</div>`).join('')}</div><div class="row" style="justify-content:center">${rivals.map(o => `<button class="plaque sm" data-r="${o.idx}"><span>${esc(o.name)}</span></button>`).join('')}</div>`);
+      let give = hand[0]; document.querySelectorAll('.choice-row .opt').forEach(o => { o.onclick = () => { give = o.dataset.k; document.querySelectorAll('.choice-row .opt').forEach(x => x.style.outline = x === o ? '3px solid #ffd27a' : ''); }; });
+      document.querySelectorAll('#modal-body [data-r]').forEach(b => b.onclick = () => { this.app.closeModal(); this.send({ type: 'token', token: tk.id, params: { target: +b.dataset.r, give } }); }); }
+  };
+  GameUI.prototype.deckDown = function (e, top) {
+    e.preventDefault(); if (this.animating || this.dragging) return;
+    const why = this.drawReason();
+    if (why) { const dk = $('#deck'); dk.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 300 }); this.toast(why, 'err'); return; }
+    const p = this.view.players[this.me];
+    const r0 = top.getBoundingClientRect(); const ox = e.clientX - r0.left, oy = e.clientY - r0.top;
+    const c = el('div', 'drag-card'); c.style.setProperty('--card-w', r0.width + 'px'); c.innerHTML = `<div class="card-back" style="background-image:url(${CARD_BACK[p.stage]})"></div>`;
+    c.style.left = r0.left + 'px'; c.style.top = r0.top + 'px'; c.style.width = r0.width + 'px'; c.style.height = r0.height + 'px'; c.style.transformOrigin = '50% 100%';
+    $('#drag-layer').appendChild(c); top.style.visibility = 'hidden'; this.dragging = true; SND.play('cardSlide');
+    const THRESH = Math.max(80, r0.height * 0.9); let dist = 0, lastX = e.clientX, vx = 0;
+    const mv = ev => {
+      const dx = ev.clientX - ox - r0.left, dy = ev.clientY - oy - r0.top; dist = Math.hypot(dx, dy);
+      vx = vx * 0.7 + (ev.clientX - lastX) * 0.3; lastX = ev.clientX;
+      const pull = Math.min(1, dist / THRESH);
+      // kart parmağı takip eder, yöne göre eğilir, hafifçe bükülür, gölgesi uzar
+      c.style.left = (r0.left + dx) + 'px'; c.style.top = (r0.top + dy) + 'px';
+      c.style.transform = `perspective(600px) rotate(${Math.max(-20, Math.min(20, vx * 1.4 + dx * 0.04))}deg) rotateX(${-pull * 14}deg) skewY(${-pull * 3}deg) scale(${1 + pull * 0.08})`;
+      c.style.filter = `drop-shadow(${6 + dx * 0.04}px ${10 + pull * 24}px ${6 + pull * 12}px rgba(0,0,0,${0.35 + pull * 0.2}))`;
+      c.style.outline = pull >= 1 ? '2px solid rgba(255,220,120,.9)' : 'none'; c.style.outlineOffset = '2px'; c.style.borderRadius = '8px';
+    };
+    const up = () => {
+      document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+      this.dragging = false;
+      const springBack = () => { c.classList.add('returning'); c.style.left = r0.left + 'px'; c.style.top = r0.top + 'px'; c.style.transform = 'none'; c.style.filter = 'none'; setTimeout(() => { c.remove(); top.style.visibility = ''; }, 360); };
+      if (dist < THRESH) { springBack(); return; } // yeterince çekilmedi: hak tüketilmez
+      if (p.hand.length >= R.HAND_LIMIT) { springBack(); this.chooseDiscard(); return; }
+      this.performDraw(c, top, null);
+    };
+    document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  };
+  GameUI.prototype.chooseDiscard = function () {
+    const hand = this.view.players[this.me].hand;
+    this.app.modal('Elin dolu', `<p class="note">Yeni kart çekmeden önce bırakacağın kartı seç (en fazla ${R.HAND_LIMIT} kart).</p><div class="discard-row">${hand.map(k => `<div class="opt" data-k="${k}">${Art.cardFace(k)}</div>`).join('')}</div>`);
+    document.querySelectorAll('.discard-row .opt').forEach(o => o.onclick = () => {
+      this.app.closeModal(); const top = document.querySelector('#deck .dcard.top'); const r0 = top.getBoundingClientRect(); const p = this.view.players[this.me];
+      const c = el('div', 'drag-card'); c.innerHTML = `<div class="card-back" style="background-image:url(${CARD_BACK[p.stage]})"></div>`; c.style.left = r0.left + 'px'; c.style.top = r0.top + 'px'; c.style.width = r0.width + 'px'; c.style.height = r0.height + 'px';
+      $('#drag-layer').appendChild(c); top.style.visibility = 'hidden';
+      this.performDraw(c, top, o.dataset.k);
+    });
+  };
+  GameUI.prototype.performDraw = function (c, top, discard) {
+    this.animating = true; const before = this.view.players[this.me].hand.slice(); if (discard) before.splice(before.indexOf(discard), 1);
+    const W = window.innerWidth, H = window.innerHeight; const cw = Math.min(200, W * 0.3), ch = cw * 1.48;
+    // ekranın ortasına doğru hareket et ve büyü
+    c.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1), top .45s cubic-bezier(.2,.8,.2,1), width .45s, height .45s, transform .45s';
+    c.style.left = (W / 2 - cw / 2) + 'px'; c.style.top = (H / 2 - ch / 2 - 20) + 'px'; c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.transform = 'none';
+    const fail = (msg) => { c.remove(); top.style.visibility = ''; this.animating = false; if (msg) this.toast(msg, 'err'); };
+    this.send(discard ? { type: 'draw', discard } : { type: 'draw' }).then(r => {
+      if (!r.ok) return fail();
+      const t0 = Date.now();
+      const wait = () => { const hand = this.view.players[this.me].hand; const nk = hand.find(k => !before.includes(k));
+        if (!nk && Date.now() - t0 < 3000) return setTimeout(wait, 60); if (!nk) return fail(); this.revealCard(c, top, nk, cw, ch); };
+      setTimeout(wait, 460);
+    });
+  };
+  GameUI.prototype.revealCard = function (c, top, k, cw, ch) {
+    const p = this.view.players[this.me], cat = R.CARDS[k].cat, glow = Art.CAT[cat].glow;
+    this.hiddenCard = k; this.renderHand();
+    const f = el('div', 'flip-card'); f.style.setProperty('--card-w', cw + 'px'); f.style.setProperty('--fs', (cw / 112).toFixed(2));
+    const r = c.getBoundingClientRect(); f.style.left = r.left + 'px'; f.style.top = r.top + 'px'; f.style.width = cw + 'px'; f.style.height = ch + 'px';
+    f.innerHTML = `<div class="side back"><div class="card-back" style="background-image:url(${CARD_BACK[p.stage]})"></div></div><div class="side front">${Art.cardFace(k)}</div>`;
+    document.body.appendChild(f); c.remove(); top.style.visibility = '';
+    const g = el('div', 'card-glow'); g.style.left = (r.left - cw * 0.6) + 'px'; g.style.top = (r.top - ch * 0.3) + 'px'; g.style.width = cw * 2.2 + 'px'; g.style.height = ch * 1.6 + 'px'; g.style.background = `radial-gradient(circle, ${glow}88, transparent 60%)`; g.style.opacity = '0'; document.body.appendChild(g);
+    SND.play('cardFlip');
+    // kendi ekseninde dön → ön yüz ortaya çıkar
+    f.animate([{ transform: 'rotateY(0) scale(1)' }, { transform: 'rotateY(90deg) scale(1.08)' }, { transform: 'rotateY(180deg) scale(1)' }], { duration: 700, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' });
+    setTimeout(() => { g.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0.4 }], { duration: 900, fill: 'forwards' }); this.particles(r.left + cw / 2, r.top + ch / 2, glow, cat); SND.play(cat === 'saldiri' ? 'cannon' : cat === 'savunma' ? 'shield' : cat === 'denizcilik' ? 'splash' : 'reward'); }, 350);
+    setTimeout(() => {
+      // oyuncunun eline yerleş
+      const slot = document.querySelector(`.hand-card[data-card="${k}"]`); const tr = slot ? slot.getBoundingClientRect() : { left: window.innerWidth - 300, top: window.innerHeight - 160, width: 112, height: 166 };
+      f.getAnimations().forEach(a => a.cancel()); f.style.transform = 'rotateY(180deg)';
+      f.style.transition = 'left .5s cubic-bezier(.4,.1,.3,1), top .5s cubic-bezier(.4,.1,.3,1), width .5s, height .5s'; f.style.left = tr.left + 'px'; f.style.top = tr.top + 'px'; f.style.width = tr.width + 'px'; f.style.height = tr.height + 'px'; f.style.setProperty('--fs', (tr.width / 112).toFixed(2));
+      g.remove(); SND.play('cardSlide');
+      setTimeout(() => { f.remove(); this.hiddenCard = null; this.animating = false; this.renderHand(); const s2 = document.querySelector(`.hand-card[data-card="${k}"]`); if (s2) s2.classList.add('new'); }, 520);
+    }, 1900);
+  };
+
+  // ------------------------------------------------------------------ tur bitirme (gemi çanı)
+  GameUI.prototype.endTurn = function () {
+    if (!this.myTurn()) return this.toast('Sıra sende değil.', 'err');
+    if (this.mode) return this.toast('Önce açık işlemi tamamla ya da iptal et.', 'err');
+    if (this.animating || this.dragging) return;
+    const b = $('#bell'); b.classList.remove('ring'); void b.offsetWidth; b.classList.add('ring'); SND.play('bell');
+    this.send({ type: 'endTurn' });
+  };
+
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  window.IssizUI = { GameUI, esc, MINI, TYPE_NAME };
+})();

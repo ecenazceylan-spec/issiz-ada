@@ -1,0 +1,86 @@
+# ISSIZ ADA: Kural Kararları ve Kart Sistemi (sürüm 2)
+
+Kaynaklar:
+
+- **[K]:** Fiziksel ISSIZ ADA kartları. Kart metinleri oyunda **birebir** kullanılıyor, kart yüzleri de bu görsellerden alındı.
+- **[P]:** Geliştirme promptu.
+- **[F]:** END 423 teslim dosyasındaki kural kitapçığı.
+- **[Y]:** Kaynaklarda kesin karşılığı olmadığı için geliştirme sırasında verilen yorum. Hepsi `shared/rules.js` içinde, kolayca değiştirilebilir.
+
+## 1. Desteler
+
+Bütün desteler **ortak, karıştırılmış ve sınırlıdır**. Kartlar oyun başında karıştırılır ve herkes aynı desteden sırayla çeker. Bu yüzden oyuncuların elleri birbirinden farklı olur ve bir kart çekildiğinde başkası onu çekemez. Deste bitince atılan kartlar karıştırılıp yeniden deste yapılır.
+
+| Deste | İçerik | Toplam | Kaynak |
+|---|---|---:|---|
+| 1. Aşama | İnşaat Desteği, Yol Engeli, Güçlü Savunma, Aşama Ödülü, Yapı Sabotajı, Yol Genişletme, Acil Onarım, Çifte İnşaat, Hızlı İnşaat (her biri 2) | 18 | K, adetler [Y] |
+| 2. Aşama | Gemi Üretim Desteği, Hızlı İnşaat, İnşaat Gecikmesi, Güçlü Savunma, Acil Onarım, Kıyı Savunması, İnşaat Sabotajı, Yapı Sabotajı (her biri 2) | 16 | K, adetler [Y] |
+| 3. Aşama | Gemi Hareketi 10 + Saldırı ve Engelleme 8 + Savunma ve Onarım 6 + Üretim ve Taktik 3 | 27 | K (adetler kartlarda yazılı) |
+| Ödül | 6 tür × 2 | 12 | K |
+| Ceza | 6 tür × 1 | 6 | K |
+
+- **Adetler:** 1. ve 2. aşama kartlarında adet yazmadığı için her birinden 2 kopya koydum [Y]. 3. aşamanın dört alt destesi tek bir 3. aşama destesinde karıştırılıyor [Y].
+- **Kart çekme:** Elde aynı isimli iki kart olamaz [P]. Elinden kart bırakıp yeni kart çektiğinde, bıraktığın kartın aynısı o çekişte gelmez.
+- **Başlangıç eli:** Her oyuncu ortak desteden 2 kart alır [F].
+
+## 2. Kart türleri ve tur kuralı
+
+- Turda **bir temel hamle** yapılır ve isteğe bağlı **bir kart** çekilir [P].
+- **Kart sınırı:** Turda en fazla **bir strateji kartı** kullanılır.
+- **Hamlesiz kartlar:** Hızlı İnşaat (1. ve 2. aşama) ile Hızlı Gemi Üretimi kartta yazdığı gibi **ana hamle harcamaz**; bu kartlardan sonra normal hamle de yapılabilir [K]. Diğer kartlar ana hamleyi tüketir [P].
+- **Tepki kartları:** Güçlü Savunma ve İnşaat Sabotajı elden oynanmaz. Gereken an gelince **kendiliğinden kullanılır**: sana saldırıldığında ya da rakip iskele veya tersane kurduğunda [Y]. Çevrim içi oyunda başka oyuncunun turunu durdurup soru sormamak için böyle yaptım.
+- **İnşaat Desteği:** Bir sonraki turda 2 ana hamle verir.
+
+## 3. Hasar, onarım ve savunma
+
+- **Hasar:** Hasar alan yapının puanı düşer. Yapı, Acil Onarım ile onarılana kadar görev ve kazanma sayımına girmez; hasarlı iskele ve tersane üretim yapamaz. Onarımla puan geri gelir [K: "puanını geri kazan"].
+- **Sabotaj puanı:** Başarılı Yapı Sabotajı saldırana +2 puan verir [K]. Liman Baskını kartında puan yazmadığı için puan vermez.
+- **Savunma sırası:** Koruma Kalkanı (ödül) → hedefin kendi kalkanı (deniz saldırısında Filo Koruması, sabotajda Kıyı Savunması) → elindeki Güçlü Savunma kartı [Y].
+- **Başarısız saldırı:** Saldıran bir sonraki turda bir temel hamlesini kaybeder [P] ve **bir Ceza kartı çeker** [Y].
+- **Saldırı kartı olmayanlar:** Engelleme kartları (Yol Engeli, İnşaat Gecikmesi, Deniz Ablukası, Gemi Engeli) saldırı sayılmaz, Güçlü Savunma bunları iptal etmez. Güvenli Geçiş, gemi engelleme kartlarına karşı korur [K].
+
+## 4. Ödül ve Ceza kartlarının ne zaman çekildiği [Y]
+
+Fiziksel kural kitapçığı yalnızca "başarıda" ve "olumsuz olayda" çekildiklerini, elde tutulmadan hemen kullanıldıklarını söylüyor [F]. Dijital sürümdeki tetikleyiciler:
+
+- **Ödül kartı:** Her aşama geçişinde çekilir. Ek yapı, ek gemi, gemi hareketi ve kart takası gibi haklar masada altın mühür olarak görünür, ana hamle harcamaz ve o tur sonunda kullanılmazsa kaybolur.
+- **Ceza kartı:** Başarısız saldırı yapan kaptan çeker.
+
+Ödül ve Ceza kartlarının yorum gerektiren kısımları:
+
+| Kart | Yorum |
+|---|---|
+| Liman Genişletme | Etki bir sonraki iskele/tersane inşasına kadar bekler (genelde aşama geçişi turunda iskele kurulamadığı için) |
+| Ticaret Avantajı | "Yapı kartı" dijitalde strateji kartı olarak yorumlandı: kendi elinden bir kart verirsin, rakibin elinden rastgele bir kart alırsın |
+| Koruma Kalkanı | Rakibin sana yapacağı ilk saldırıyı, bir sonraki turunun sonuna kadar iptal eder |
+| Ceza: Yapı Sabotajı | "Rakibin seçtiği yapı" otomatik seçilir: en değerli yapı (önce tersane, sonra iskele, sonra ev) yıkılır ve puanı düşer |
+| Ceza: Yol Engeli | Son kurulan yol kaldırılır ve puanı düşer |
+| Ceza: Fırtına | Ceza saldırı turunda çekildiği için etki bir sonraki turu da kapsar |
+
+## 5. Hareket kartları
+
+| Kart | Uygulama |
+|---|---|
+| Hızlı Seyir | Gemi tek hamlede 2 + 2 = 4 deniz birimi ilerler |
+| Ek Manevra | Gemi aynı turda iki ayrı hareket yapar (her biri en fazla 2 birim) |
+| Rota Değişikliği | Hareketten sonra 1 birim daha, son adımdan farklı bir yöne |
+| Filo Hareketi | İki ayrı gemi aynı turda hareket eder |
+| Deniz Ablukası (kart) | Seçilen rakip gemi sahibinin bir sonraki turunda hareket edemez. Gemiyle yapılan normal liman ablukası ayrı bir kuraldır [P] |
+| Gemi Engeli | Seçilen rakip gemi bir sonraki hareketinde en fazla 1 birim gider |
+
+## 6. Değişmeyen temel kurallar [P, F]
+
+- **Puanlar:** Ev +2, yol +1, iskele +3, tersane +3, gemi +5, aşama geçişi +2, batırma +2, gemi kaybı −5.
+- **Aşama hedefleri:** 2 ev + 2 yol; ardından toplam 3 ev, 3 yol, 1 iskele, 1 tersane, 1 gemi.
+- **Kazanma:** Aynı anda 3 ev, 3 yol, 1 iskele, 1 tersane, 3 gemi ve 35 puan.
+- **Gemiler:** Hareket en fazla 2 birim, dayanıklılık 2. Savaş 3. aşamada açılır. Rakip kıyısına giren gemi bir sonraki turda geri çekilmezse oyundan çıkarılır (−5).
+
+## 7. Çok oyunculu oyun
+
+Çok oyunculu oyun **yalnızca çevrim içi** oynanır: her kaptan kendi telefonundan, tabletinden veya bilgisayarından odaya bağlanır. Aynı cihazda sırayla oynama modu kaldırıldı. Tek kişilik oyun yapay zekâya karşıdır.
+
+## 8. Oyun süresi (YZ simülasyonu)
+
+Kurallara uyan yapay zekâlar arasında 36 oyun oynatıldı. Kazanan kaptanın kendi turu ortalaması: 2 oyunculuda **8,9**, 3 oyunculuda **8,6**, 4 oyunculuda **8,2**. İlk sürümde bu değer 6 civarındaydı; fiziksel kartlar ve Ceza kartları oyunu uzattı.
+
+Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0,3). Bunun nedeni hem puan dengesi hem de yapay zekânın, rakibin elindeki Güçlü Savunma'yı göremediği için temkinli oynaması.

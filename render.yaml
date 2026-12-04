@@ -1,0 +1,12 @@
+# Render.com "Blueprint": depoyu Render'a bağlayınca oyun sunucusu tek adımda kurulur.
+services:
+  - type: web
+    name: issiz-ada
+    runtime: node
+    plan: free
+    buildCommand: echo "Bağımlılık yok"
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "20"

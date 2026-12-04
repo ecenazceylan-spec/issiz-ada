@@ -1,0 +1,13 @@
+{
+  "name": "issiz-ada",
+  "version": "1.0.0",
+  "description": "ISSIZ ADA — çevrim içi sıra tabanlı denizcilik strateji oyunu",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tests/rules.test.js && node tests/server.test.js"
+  },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

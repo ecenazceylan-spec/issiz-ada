@@ -158,9 +158,9 @@
     for (let i = 0; i < v.size; i++) {
       const s = v.slots[i]; const d = document.createElement('div'); d.className = 'seat' + (s ? (s.ready || s.host ? ' ready' : '') : ' empty');
       if (s) d.innerHTML = `<div class="chair-wrap"><div class="mast"><div class="flag">${Art.banner(s.faction, s.banner)}</div></div><div class="chair">${Art.portrait(s.portrait, s.faction)}</div></div>
-        <div class="nm">${esc(s.name)}${s.host ? ' ⚓' : ''}${i === v.me ? ' (sen)' : ''}</div><div class="isl">${R.ISLANDS[R.SEATS[v.size][i]].name}</div><div class="st"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.isAI ? 'Yapay zekâ' : s.connected ? 'Bağlı' : 'Bağlantı yok'} · ${s.host ? 'Oda sahibi' : s.ready ? 'Hazır' : 'Hazırlanıyor'}</div>
+        <div class="info"><div class="nm">${esc(s.name)}${s.host ? ' ⚓' : ''}${i === v.me ? ' (sen)' : ''}</div><div class="isl">${R.ISLANDS[R.SEATS[v.size][i]].name}</div><div class="st"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.isAI ? 'Yapay zekâ' : s.connected ? 'Bağlı' : 'Bağlantı yok'} · ${s.host ? 'Oda sahibi' : s.ready ? 'Hazır' : 'Hazırlanıyor'}</div></div>
         ${v.host && s.isAI ? `<button class="mini-btn danger" data-rm="${i}">Çıkar</button>` : ''}`;
-      else d.innerHTML = `<div class="chair"></div><div class="nm">Boş kaptan koltuğu</div><div class="isl">${R.ISLANDS[R.SEATS[v.size][i]].name}</div><div class="st">Bekleniyor…</div>`;
+      else d.innerHTML = `<div class="chair"></div><div class="info"><div class="nm">Boş koltuk</div><div class="isl">${R.ISLANDS[R.SEATS[v.size][i]].name}</div><div class="st">Bekleniyor…</div></div>`;
       seats.appendChild(d);
     }
     $$('[data-rm]').forEach(b => b.onclick = () => ctrl.lobby('removeAI', { slot: +b.dataset.rm }));
@@ -214,6 +214,7 @@
       <label>Müzik</label><input type="range" id="st-music" min="0" max="1" step="0.05" value="${v.music}">
       <label>Efektler</label><input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${v.sfx}">
       <label>Grafik</label><div class="seg" id="st-q">${[['dusuk', 'Düşük'], ['orta', 'Orta'], ['yuksek', 'Yüksek']].map(([k, n]) => `<button data-q="${k}" class="${s.quality === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <label>Danışman</label><div class="seg" id="st-adv"><button data-v="1" class="${s.advisor !== false ? 'on' : ''}">Açık</button><button data-v="0" class="${s.advisor === false ? 'on' : ''}">Kapalı</button></div>
       <label>YZ hızı</label><div class="seg" id="st-ai">${[[1600, 'Yavaş'], [1000, 'Normal'], [450, 'Hızlı']].map(([k, n]) => `<button data-a="${k}" class="${s.aiSpeed === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       </div><hr style="border-color:#b09060">
       <h4 style="font-family:var(--head);margin:6px 0">Kutu QR kodu</h4>
@@ -222,6 +223,7 @@
     $('#st-music').oninput = e => SND.setVolume('music', +e.target.value);
     $('#st-sfx').oninput = e => { SND.setVolume('sfx', +e.target.value); };
     $$('#st-q [data-q]').forEach(b => b.onclick = () => { s.quality = b.dataset.q; app.saveSettings(); $$('#st-q button').forEach(x => x.classList.toggle('on', x === b)); if (app.ui.board) app.ui.board.setQuality(s.quality); });
+    $$('#st-adv [data-v]').forEach(b => b.onclick = () => { s.advisor = b.dataset.v === '1'; app.saveSettings(); $$('#st-adv button').forEach(x => x.classList.toggle('on', x === b)); if (app.ui.view) app.ui.renderAdvisor(); });
     $$('#st-ai [data-a]').forEach(b => b.onclick = () => { s.aiSpeed = +b.dataset.a; app.saveSettings(); $$('#st-ai button').forEach(x => x.classList.toggle('on', x === b)); if (app.ctrl && app.ctrl.aiDelay) app.ctrl.aiDelay = s.aiSpeed; });
     if ($('#st-qr')) $('#st-qr').onclick = () => { const blob = new Blob([QR.svg(location.origin + '/', { size: 1024 })], { type: 'image/svg+xml' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'issiz-ada-kutu-qr.svg'; a.click(); };
   }
@@ -237,6 +239,7 @@
       { t: 'İnşaat Kuralları', h: `<p>Yalnızca <b>kendi adana</b> inşaat yapabilirsin. Minyatürü masadan tut, adana sürükle: uygun alanlar altın renkle, uygun olmayanlar kırmızıyla görünür.</p><ul><li><b>Ev</b> ve <b>yol</b>: adanın boş bir alanına.</li><li><b>Liman</b>: denize bakan kıyı alanına (2. aşamadan itibaren).</li><li><b>Tersane</b>: bir limanının hemen yanına (2. aşamadan itibaren).</li></ul><p>Yollar yapıları görsel olarak birbirine bağlar; yolların birbirine bağlı olması zorunlu değildir.</p>` },
       { t: 'Puan Sistemi', h: `<table><tr><th>Yapı veya işlem</th><th>Puan</th></tr><tr><td>Ev</td><td>+${P.ev}</td></tr><tr><td>Yol</td><td>+${P.yol}</td></tr><tr><td>Liman</td><td>+${P.liman}</td></tr><tr><td>Tersane</td><td>+${P.tersane}</td></tr><tr><td>Gemi üretimi</td><td>+${P.gemi}</td></tr><tr><td>Aşama geçişi</td><td>+${P.asama}</td></tr><tr><td>Rakip gemiyi batırma</td><td>+${P.batirma}</td></tr><tr><td>Kendi gemisini kaybetme</td><td>${P.kayip}</td></tr></table><p>Savunma yapmak tek başına puan kazandırmaz. <b>Başarısız saldırı</b> yapan kaptan bir sonraki turunda temel hamle hakkını kaybeder; saldırıya uğramak ceza oluşturmaz.</p>` },
       { t: 'Üç Gelişim Aşaması', h: `<h3>I · ${R.STAGE_NAMES[1]}</h3><p>Ev ve yol kur. Geçiş için: <b>2 ev, 2 yol</b>.</p><h3>II · ${R.STAGE_NAMES[2]}</h3><p>Liman, tersane ve gemi açılır; gemiler denize açılıp hareket edebilir. Geçiş için toplamda: <b>3 ev, 3 yol, 1 liman, 1 tersane, 1 gemi</b>.</p><h3>III · ${R.STAGE_NAMES[3]}</h3><p>Gemi saldırıları, liman baskınları, ablukalar ve yapı sabotajları açılır.</p><p>Her kaptanın aşaması kendine özeldir; biri ilerleyince diğerleri otomatik ilerlemez. Aşama geçişi +2 puan verir ve yalnızca bir kez gerçekleşir.</p>` },
+      { t: 'Kaptanın Danışmanı', h: `<p>Sıra sana geldiğinde ekranın sol üstünde <b>Danışman</b> açılır. Sana şunları söyler:</p><ul><li>Bu tur kaç temel hamle hakkın, kart çekme ve kart oynama hakkın kaldığı,</li><li>Bölüm hedefine ya da zafere ulaşmak için neyin eksik olduğu,</li><li>Önerilen hamle, sonucu ve nasıl yapılacağı,</li><li>Şu an yapabileceğin her hamle ve sonucunda ne olacağı (puan, hedef, risk),</li><li>Yapamadığın hamleler ve nedeni.</li></ul><p>Riskli hamleler (ör. savunulabilecek saldırılar) kırmızı çizgiyle işaretlenir. Danışman yalnızca senin görebildiğin bilgileri kullanır; rakiplerin elini bilmez. Başlığa dokunarak küçültebilir, Ayarlar'dan tamamen kapatabilirsin.</p>` },
       { t: 'Ödül ve Ceza Kartları', h: `<p><b>Ödül kartı</b> bir aşama geçişinde Ödül destesinden çekilir ve hemen uygulanır; elde tutulmaz. Ek yapı, ek gemi gibi haklar masada altın mühür olarak görünür ve ana hamle harcamaz; o tur sonunda kullanılmazsa kaybolur.</p><p><b>Ceza kartı</b> başarısız saldırı yapan kaptana çekilir ve hemen uygulanır (ayrıca bir sonraki turda bir temel hamle kaybedilir).</p><p>Ödül destesi 12 kart (6 tür × 2), Ceza destesi 6 kart (6 tür × 1).</p>` },
       { t: 'Ödül Destesi', h: R.DECKS.odul.map(cardList).join('') },
       { t: 'Ceza Destesi', h: R.DECKS.ceza.map(cardList).join('') },

@@ -98,7 +98,7 @@
   };
 
   // ------------------------------------------------------------------ çizimler
-  GameUI.prototype.renderAll = function () { this.renderPlayers(); this.renderGoals(); this.renderInventory(); this.renderRewards(); this.renderHand(); this.renderDeck(); this.renderBell(); if (!$('#logpanel').classList.contains('hidden')) this.renderLog(); };
+  GameUI.prototype.renderAll = function () { this.renderAdvisor(); this.renderPlayers(); this.renderGoals(); this.renderInventory(); this.renderRewards(); this.renderHand(); this.renderDeck(); this.renderBell(); if (!$('#logpanel').classList.contains('hidden')) this.renderLog(); };
   GameUI.prototype.myTurn = function () { return this.view && this.view.winner == null && this.view.turn.p === this.me; };
   GameUI.prototype.baseFree = function () { return this.myTurn() && this.view.turn.actions > 0; };
   GameUI.prototype.renderPlayers = function () {
@@ -477,6 +477,31 @@
   };
 
   // ------------------------------------------------------------------ kart: inceleme / sürükleme / hedef
+  // ------------------------------------------------------------------ Kaptanın Danışmanı
+  GameUI.prototype.renderAdvisor = function () {
+    const box = $('#advisor'); if (!box) return;
+    const v = this.view, A = window.IssizAdvisor;
+    if (!v || !A || this.tutorial || v.winner != null || this.app.settings.advisor === false) { box.classList.add('hidden'); return; }
+    const res = A.build(v, this.me); if (!res) { box.classList.add('hidden'); return; }
+    box.classList.remove('hidden');
+    const mine = v.turn.p === this.me;
+    box.classList.toggle('mine', mine);
+    if (!this._advBound) {
+      this._advBound = true;
+      $('#adv-head').onclick = () => { const open = !box.classList.contains('open'); box.classList.toggle('open', open); try { localStorage.setItem('issiz-danisman', open ? '1' : '0'); } catch (e) { } };
+    }
+    // Tur başında: masaüstünde kullanıcı kapatmadıysa açık; dar ekranda kapalı başlar, düğme parlar
+    const key = v.turn.n + ':' + v.turn.p;
+    if (this._advTurn !== key) {
+      this._advTurn = key;
+      let pref = null; try { pref = localStorage.getItem('issiz-danisman'); } catch (e) { }
+      const small = window.innerHeight < 560 || window.innerWidth < 760;
+      box.classList.toggle('open', mine && (pref === '1' || (pref == null && !small)));
+      if (mine) { box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse'); }
+    }
+    $('#adv-short').textContent = res.short;
+    const body = $('#adv-body'); if (body.dataset.k !== res.html) { const keepOpen = body.querySelector('details') && body.querySelector('details').open; body.innerHTML = res.html; body.dataset.k = res.html; if (keepOpen && body.querySelector('details')) body.querySelector('details').open = true; }
+  };
   GameUI.prototype.cardUseReason = function (k) {
     const v = this.view, t = v.turn, p = v.players[this.me], c = R.CARDS[k];
     if (c.reactive) return c.name + ' bir tepki kartıdır: sana saldırıldığında kendiliğinden kullanılır.';

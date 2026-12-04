@@ -631,7 +631,7 @@
   // ---------------------------------------------------------------- GÖRÜNÜM (gizli bilgi)
   function viewFor(state, pi) {
     const v = clone(state); delete v.rng;
-    v.deckCount = {}; v.discardCount = {}; DECK_IDS.forEach(d => { v.deckCount[d] = state.decks[d].length; v.discardCount[d] = state.discard[d].length; });
+    if (state.decks) { v.deckCount = {}; v.discardCount = {}; DECK_IDS.forEach(d => { v.deckCount[d] = state.decks[d].length; v.discardCount[d] = state.discard[d].length; }); }
     delete v.decks; delete v.discard;
     v.players.forEach(p => { p.handCount = p.hand.length; if (p.idx !== pi) p.hand = []; });
     if (v.choice && v.choice.p !== pi) v.choice = { p: v.choice.p, kind: v.choice.kind, hidden: true };

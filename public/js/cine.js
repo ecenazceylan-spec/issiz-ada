@@ -68,28 +68,80 @@
     return { sky: `<div class="cpaint" style="filter:${grade}"></div><div class="ctint" style="background:${tint}"></div>${stage === 3 ? '<div class="cbolt"></div><div class="crain"></div>' : ''}`, far: '', near: ships };
   }
   let closeTimer = null;
+  // Bölüm sahnesi: kapak resmi, bölüme özgü kadraj + ışık + hava efekti (tuval)
+  const LOOK = {
+    1: { pos: '50% 50%', org: '88% 28%', from: 'scale(1.55)', to: 'scale(1.85) translate(-2%, 1%)', grade: 'saturate(1.15) sepia(.18) hue-rotate(-10deg) brightness(1.03) contrast(1.04)', tint: 'radial-gradient(ellipse at 80% 35%, rgba(255,200,130,.35), transparent 55%), linear-gradient(180deg, rgba(60,30,80,.25), rgba(255,150,90,.12) 50%, rgba(10,5,15,.2))', fx: 'dawn' },
+    2: { pos: '50% 50%', org: '12% 48%', from: 'scale(1.42)', to: 'scale(1.18) translate(2%, 0)', grade: 'saturate(1.12) brightness(1.06) contrast(1.05)', tint: 'radial-gradient(ellipse at 30% 40%, rgba(255,210,140,.22), transparent 60%), linear-gradient(180deg, rgba(255,200,120,.08), rgba(20,10,5,.15))', fx: 'harbor' },
+    3: { pos: '50% 50%', org: '58% 45%', from: 'scale(1.04)', to: 'scale(1.2) translate(-1%, 1%)', grade: 'brightness(.62) saturate(.75) contrast(1.2) hue-rotate(175deg)', tint: 'linear-gradient(180deg, rgba(5,10,30,.55), rgba(20,25,50,.25) 45%, rgba(40,10,10,.35))', fx: 'storm' },
+  };
+  function startFx(cv, kind) {
+    const ctx = cv.getContext('2d'); let W, H, raf, t0 = performance.now(), alive = true;
+    const fit = () => { const d = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0); }; fit();
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const motes = Array.from({ length: kind === 'storm' ? 0 : 60 }, () => ({ x: Math.random(), y: rnd(.35, 1), r: rnd(.6, 2.2), s: rnd(.004, .015), p: Math.random() * 6 }));
+    const rain = Array.from({ length: kind === 'storm' ? 260 : 0 }, () => ({ x: Math.random(), y: Math.random(), l: rnd(10, 26), v: rnd(.9, 1.6) }));
+    const birds = Array.from({ length: kind === 'storm' ? 0 : 6 }, (_, i) => ({ x: rnd(-.2, .4), y: rnd(.08, .3), v: rnd(.012, .022), s: rnd(5, 10), p: Math.random() * 6 }));
+    function frame(now) {
+      if (!alive) return; const t = (now - t0) / 1000; ctx.clearRect(0, 0, W, H);
+      if (kind === 'dawn' || kind === 'harbor') {
+        // güneş huzmeleri
+        const sx = kind === 'dawn' ? W * .82 : W * .7, sy = kind === 'dawn' ? H * .3 : H * .12;
+        ctx.save(); ctx.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 7; i++) { const a = -2.2 + i * .22 + Math.sin(t * .2 + i) * .03; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + Math.cos(a) * W * 1.4, sy + Math.sin(a + 1.6) * H * 1.4); ctx.lineTo(sx + Math.cos(a + .06) * W * 1.4, sy + Math.sin(a + 1.66) * H * 1.4); ctx.closePath(); ctx.fillStyle = `rgba(255,215,150,${.035 + .02 * Math.sin(t * .7 + i)})`; ctx.fill(); }
+        // su parıltısı ve toz zerreleri
+        motes.forEach(m => { const x = ((m.x + t * m.s) % 1) * W, y = m.y * H, a = .25 + .35 * Math.sin(t * 2 + m.p); ctx.fillStyle = `rgba(255,236,190,${a})`; ctx.beginPath(); ctx.arc(x, y, m.r, 0, 7); ctx.fill(); });
+        ctx.restore();
+        // martılar
+        ctx.strokeStyle = 'rgba(30,20,20,.7)'; ctx.lineWidth = 1.6;
+        birds.forEach(b => { const x = ((b.x + t * b.v) % 1.3) * W, y = b.y * H + Math.sin(t + b.p) * 6, f = Math.sin(t * 6 + b.p) * b.s * .5; ctx.beginPath(); ctx.moveTo(x - b.s, y - f); ctx.quadraticCurveTo(x - b.s * .4, y - b.s * .5, x, y); ctx.quadraticCurveTo(x + b.s * .4, y - b.s * .5, x + b.s, y - f); ctx.stroke(); });
+      } else {
+        // yağmur
+        ctx.strokeStyle = 'rgba(190,205,230,.32)'; ctx.lineWidth = 1;
+        ctx.beginPath(); rain.forEach(r => { r.y += r.v * .016; if (r.y > 1.05) { r.y = -.05; r.x = Math.random(); } const x = r.x * W, y = r.y * H; ctx.moveTo(x, y); ctx.lineTo(x - r.l * .28, y + r.l); }); ctx.stroke();
+        // ufukta top ateşi
+        const k = (t * .7) % 1; if (k < .12) { const x = W * (.3 + .4 * ((Math.floor(t * .7) * 37) % 10) / 10), y = H * .48; const g = ctx.createRadialGradient(x, y, 0, x, y, 60); g.addColorStop(0, `rgba(255,220,150,${.8 * (1 - k / .12)})`); g.addColorStop(1, 'rgba(255,120,40,0)'); ctx.fillStyle = g; ctx.fillRect(x - 60, y - 60, 120, 120); }
+      }
+      raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame); addEventListener('resize', fit);
+    return () => { alive = false; cancelAnimationFrame(raf); removeEventListener('resize', fit); };
+  }
+
   function chapter(stage, pl, rewards, view) {
     return new Promise(resolve => {
-      const box = document.getElementById('cine'); const sc = realScene(stage, pl);
+      const box = document.getElementById('cine'); const L = LOOK[stage]; const fac = R.FACTIONS[pl.faction];
       const goal = stage < 3 ? R.STAGE_GOALS[stage] : null;
+      const NAMES = { ev: 'Ev', yol: 'Yol', liman: 'İskele', tersane: 'Tersane', gemi: 'Gemi' };
       const goalsHtml = stage === 3
-        ? `<div class="goals-row"><div class="gm"><span style="font-size:34px">💥</span>Saldırı</div><div class="gm"><span style="font-size:34px">🛡</span>Savunma</div><div class="gm"><span style="font-size:34px">⛓</span>Abluka</div><div class="gm"><img src="${MINI.gemi}">3 Gemi · 35 Puan</div></div>`
-        : `<div class="goals-row">${Object.keys(goal).map(k => `<div class="gm"><img src="${MINI[k]}" alt="">${goal[k]} ${{ ev: 'Ev', yol: 'Yol', liman: 'Liman', tersane: 'Tersane', gemi: 'Gemi' }[k]}</div>`).join('')}</div>`;
-      const rw = (rewards || []);
-      const dur = 13000;
-      box.innerHTML = `<div class="layer l-sky">${sc.sky}</div><div class="layer l-far">${sc.far}</div><div class="mist"></div><div class="layer l-near">${sc.near}</div><div class="shade"></div>
+        ? `<div class="cn-goals"><span class="cn-gl">Zafer için</span>${['ev', 'yol', 'liman', 'tersane', 'gemi'].map(k => `<div class="cn-gm"><img src="${MINI[k]}" alt=""><b>${R.WIN[k]}</b><i>${NAMES[k]}</i></div>`).join('')}<div class="cn-gm pts"><b>${R.WIN.puan}</b><i>Puan</i></div></div>`
+        : `<div class="cn-goals"><span class="cn-gl">Bölüm hedefi</span>${Object.keys(goal).map(k => `<div class="cn-gm"><img src="${MINI[k]}" alt=""><b>${goal[k]}</b><i>${NAMES[k]}</i></div>`).join('')}</div>`;
+      const rw = (rewards || []); const dur = 14000;
+      const unlock = { 1: 'Ev ve yol kurarak adana yerleş.', 2: 'Açıldı: iskele, tersane, gemi üretimi ve deniz yolları.', 3: 'Açıldı: deniz savaşları, liman baskınları, abluka ve sabotaj.' }[stage];
+      box.innerHTML = `<div class="cn ${L.fx}${(rewards || []).length ? ' has-rw' : ''}" style="--kb-from:${L.from};--kb-to:${L.to};--dur:${dur}ms">
+        <div class="cn-paint" style="background-position:${L.pos};transform-origin:${L.org};filter:${L.grade}"></div><div class="cn-tint" style="background:${L.tint}"></div>
+        ${stage === 3 ? '<div class="cn-flash"></div><svg class="cn-bolt" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M62 0 L55 22 L60 22 L50 46 L56 46 L44 74" /></svg>' : ''}
+        <canvas class="cn-fx"></canvas><div class="cn-vig"></div>
+        <div class="cn-bar top"></div><div class="cn-bar bot"></div>
         <button class="mini-btn skip">Geç ›</button>
-        ${rw.length ? `<div class="reward-show">${Art.cardFace(rw[0])}</div>` : ''}
-        <div class="text"><div class="who"><div class="pt">${Art.portrait(pl.portrait, pl.faction)}</div><div class="bn">${Art.banner(pl.faction, pl.banner)}</div><div class="nm">${esc(pl.name)}</div></div>
-          <div class="story"><div class="chap">BÖLÜM ${ROMAN[stage]}</div><h1>${R.STAGE_NAMES[stage].toLocaleUpperCase('tr-TR')}</h1><p class="st"></p>${goalsHtml}
-          ${rw.length ? `<p class="st" style="font-size:15px;margin-top:8px;color:#f3dc9a">Ödül kartı: ${R.CARDS[rw[0]].name} · ${R.CARDS[rw[0]].text}</p>` : ''}</div></div>
-        <div class="bar" style="animation-duration:${dur}ms"></div>`;
+        <div class="cn-cap"><div class="pt" style="--fc:${fac.color}">${Art.portrait(pl.portrait, pl.faction)}</div><div><div class="nm">Kaptan ${esc(pl.name)}</div><div class="fc" style="color:${fac.color}">${fac.name}</div></div></div>
+        <div class="cn-roman">${ROMAN[stage]}</div>
+        <div class="cn-text">
+          <div class="cn-chap">BÖLÜM ${ROMAN[stage]}</div>
+          <h1>${R.STAGE_NAMES[stage].toLocaleUpperCase('tr-TR')}</h1>
+          <div class="cn-rule"></div>
+          <p class="st"></p>
+          <div class="cn-unlock">${unlock}</div>
+          ${goalsHtml}
+        </div>
+        ${rw.length ? `<div class="cn-reward"><div class="cn-rl">Ödül kartın</div><div class="cn-flip"><div class="cf-back"><img src="${Art.BACKS.odul}" alt=""></div><div class="cf-front">${Art.cardFace(rw[0])}</div></div><div class="cn-rt">${esc(R.CARDS[rw[0]].name)}</div></div>` : ''}
+        <div class="bar" style="animation-duration:${dur}ms"></div></div>`;
       box.classList.remove('hidden', 'out');
+      const stopFx = startFx(box.querySelector('.cn-fx'), L.fx);
       const p = box.querySelector('p.st'); const txt = TEXTS[stage]; let i = 0;
-      const typer = setInterval(() => { i += 2; p.textContent = txt.slice(0, i); if (i >= txt.length) clearInterval(typer); }, 28);
-      if (rw.length) setTimeout(() => SND.play('reward'), 2600);
+      const typer = setTimeout(function tick() { i += 2; p.textContent = txt.slice(0, i); if (i < txt.length) typerT = setTimeout(tick, 26); }, 1400); let typerT = typer;
+      if (rw.length) setTimeout(() => SND.play('reward'), 3200);
       SND.play('stage');
-      const done = () => { clearInterval(typer); clearTimeout(closeTimer); box.classList.add('out'); setTimeout(() => { box.classList.add('hidden'); box.innerHTML = ''; resolve(); }, 700); };
+      const done = () => { clearTimeout(typerT); clearTimeout(closeTimer); box.classList.add('out'); setTimeout(() => { stopFx(); box.classList.add('hidden'); box.innerHTML = ''; resolve(); }, 700); };
       box.querySelector('.skip').onclick = done; closeTimer = setTimeout(done, dur);
     });
   }

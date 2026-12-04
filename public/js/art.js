@@ -140,12 +140,12 @@
   CAT.odul = { name: 'Ödül', c1: '#d9a84a', c2: '#5a3a10', glow: '#ffe9a0' };
   CAT.ceza = { name: 'Ceza', c1: '#9b2a1f', c2: '#3a0a08', glow: '#ff6a4a' };
   // Kart yüzleri fiziksel ISSIZ ADA kartlarının kendi görselleridir
-  function cardImg(key) { const p = 'assets/kartlar/' + key + '.jpg'; return (window.ISSIZ_ASSETS && window.ISSIZ_ASSETS[p]) || p; }
+  function cardImg(key) { const p = 'assets/kartlar/' + key + '.webp'; return (window.ISSIZ_ASSETS && window.ISSIZ_ASSETS[p]) || p; }
   function cardFace(key) {
-    const c = R.CARDS[key]; const cat = CAT[c.cat] || CAT.ozel;
-    return `<div class="card-face img${c.reactive ? ' reactive' : ''}${c.free ? ' free' : ''}" style="--glow:${cat.glow}" title="${c.name}: ${c.text.replace(/"/g, '&quot;')}"><img src="${cardImg(key)}" alt="${c.name}" draggable="false">${c.reactive ? '<span class="cf-badge">Tepki</span>' : c.free ? '<span class="cf-badge free">Hamlesiz</span>' : ''}</div>`;
+    const c = R.CARDS[key]; const cat = CAT[c.cat] || CAT.ozel; const src = cardImg(key);
+    return `<div class="card-face img${c.reactive ? ' reactive' : ''}${c.free ? ' free' : ''}" style="--glow:${cat.glow}" title="${c.name}: ${c.text.replace(/"/g, '&quot;')}"><span class="cf-wrap"><img src="${src}" alt="${c.name}" draggable="false"><span class="cf-shine" style="-webkit-mask-image:url('${src}');mask-image:url('${src}')"></span>${c.reactive ? '<span class="cf-badge">Tepki</span>' : c.free ? '<span class="cf-badge free">Hamlesiz</span>' : ''}</span></div>`;
   }
-  const BACKS = { 1: 'assets/kartlar/arka_1.jpg', 2: 'assets/kart_asama2.jpg', 3: 'assets/kartlar/arka_3.jpg', odul: 'assets/kartlar/arka_odul.jpg', ceza: 'assets/kartlar/arka_ceza.jpg' };
+  const BACKS = { 1: 'assets/kartlar/arka_1.webp', 2: 'assets/kartlar/arka_2.webp', 3: 'assets/kartlar/arka_3.webp', odul: 'assets/kartlar/arka_odul.webp', ceza: 'assets/kartlar/arka_ceza.webp' };
   function rewardFace(key) { return cardFace(key); }
 
   // ------------------------------------------------------------------ RENK YARDIMCISI

@@ -155,12 +155,13 @@
   };
   GameUI.prototype.renderHand = function () {
     const box = $('#hand'); const p = this.view.players[this.me]; const hand = p.hand.slice();
-    const key = hand.join(',') + '|' + (this.mode && this.mode.card || '') + '|' + (this.hiddenCard || '');
+    const key = hand.join(',') + '|' + (this.mode && this.mode.card || '') + '|' + (this.hiddenCard || '') + '|' + (this.myTurn() ? hand.map(k => this.cardUseReason(k) ? 0 : 1).join('') : '-');
     if (box.dataset.k === key) return; box.dataset.k = key; box.innerHTML = '';
     const n = hand.length, W = box.clientWidth || 400, cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-w')) || 112;
     const spread = Math.min(cw * 0.92, (W - cw) / Math.max(1, n - 1));
     hand.forEach((k, i) => {
       const d = el('div', 'hand-card'); d.dataset.card = k;
+      if (this.myTurn()) d.classList.add(this.cardUseReason(k) ? 'cant' : 'can');
       d.innerHTML = Art.cardFace(k);
       const off = (i - (n - 1) / 2), ang = off * 5, x = off * spread, y = Math.abs(off) * 6;
       d.style.transform = `translate(calc(-50% + ${x}px), ${y}px) rotate(${ang}deg)`; d.dataset.base = d.style.transform;

@@ -2,7 +2,7 @@
 //   node tools/tek-dosya.js cikti.html
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), pub = path.join(root, 'public');
-const mime = { '.png': 'image/png', '.jpg': 'image/jpeg' };
+const mime = { '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const files = [];
 (function walk(dir, rel) { fs.readdirSync(dir).forEach(f => { const full = path.join(dir, f), r = rel ? rel + '/' + f : f; if (fs.statSync(full).isDirectory()) walk(full, r); else if (mime[path.extname(f)]) files.push(r); }); })(path.join(pub, 'assets'), '');
 const uri = {}; files.forEach(f => { uri[f] = 'data:' + mime[path.extname(f)] + ';base64,' + fs.readFileSync(path.join(pub, 'assets', f)).toString('base64'); });

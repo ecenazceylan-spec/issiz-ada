@@ -156,7 +156,7 @@
   function renderLobby(v, ctrl) {
     const seats = $('#lobby-seats'); seats.innerHTML = '';
     for (let i = 0; i < v.size; i++) {
-      const s = v.slots[i]; const d = document.createElement('div'); d.className = 'seat' + (s ? (s.ready || s.host ? ' ready' : '') : ' empty');
+      const s = v.slots[i]; const d = document.createElement('div'); d.className = 'seat isl' + R.SEATS[v.size][i] + (s ? (s.ready || s.host ? ' ready' : '') : ' empty');
       if (s) d.innerHTML = `<div class="chair-wrap"><div class="mast"><div class="flag">${Art.banner(s.faction, s.banner)}</div></div><div class="chair">${Art.portrait(s.portrait, s.faction)}</div></div>
         <div class="info"><div class="nm">${esc(s.name)}${s.host ? ' ⚓' : ''}${i === v.me ? ' (sen)' : ''}</div><div class="isl">${R.ISLANDS[R.SEATS[v.size][i]].name}</div><div class="st"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.isAI ? 'Yapay zekâ' : s.connected ? 'Bağlı' : 'Bağlantı yok'} · ${s.host ? 'Oda sahibi' : s.ready ? 'Hazır' : 'Hazırlanıyor'}</div></div>
         ${v.host && s.isAI ? `<button class="mini-btn danger" data-rm="${i}">Çıkar</button>` : ''}`;

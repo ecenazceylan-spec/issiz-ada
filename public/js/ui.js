@@ -100,6 +100,7 @@
           else if (e.p !== this.me) this.toast(name + ' ' + e.stage + '. aşamaya geçti: ' + R.STAGE_NAMES[e.stage]);
           break;
         case 'turn': if (e.p === this.me) SND.play('bell'); break;
+        case 'timeout': this.toast(e.p === this.me ? '⏱ Hamle süren doldu, sıra geçti.' : '⏱ ' + this.view.players[e.p].name + ' kaptanın süresi doldu.', e.p === this.me ? 'err' : ''); break;
       }
     });
   };
@@ -159,13 +160,21 @@
   };
   GameUI.prototype.renderRewards = function () {
     const box = $('#rewards'); box.innerHTML = ''; const p = this.view.players[this.me];
-    const label = { build: 'Ek Yapı', produce: 'Ek Gemi', move: 'Gemi Hareketi', trade: 'Kart Takası' };
-    const ch = this.view.choice; if (ch && ch.p === this.me && ch.options) { const b = el('button', 'token-seal kesif', 'Keşif<br>kart seç'); b.title = 'Keşif kartlarından birini seç'; b.onclick = () => { if (!this.myTurn()) return this.toast('Keşif kartını kendi turunda seçebilirsin.'); this.choiceDismissed = null; this.choiceOpen = null; this.checkChoice(); }; box.appendChild(b); }
-    p.tokens.forEach(tk => { const b = el('button', 'token-seal', (R.CARDS[tk.src] ? R.CARDS[tk.src].name : 'Ödül') + '<br>· ' + label[tk.kind]); b.title = R.CARDS[tk.src] ? R.CARDS[tk.src].text : ''; b.onclick = () => this.useToken(tk); box.appendChild(b); });
-    if (p.fx.limanGen) { const b = el('button', 'token-seal passive', 'Liman<br>Genişletme'); b.title = R.CARDS.o_liman_genisletme.text + ' (bir sonraki iskele/tersane inşanda kendiliğinden açılır)'; box.appendChild(b); }
-    if (p.fx.guard) { const b = el('button', 'token-seal passive', 'Koruma<br>Kalkanı'); b.title = R.CARDS.o_koruma_kalkani.text; box.appendChild(b); }
-    if (p.fx.endBonus) { const b = el('button', 'token-seal passive', '+' + p.fx.endBonus + '<br>tur sonunda'); box.appendChild(b); }
-    if (p.fx.bonusAction) { const b = el('button', 'token-seal passive', 'Sonraki tur<br>2 hamle'); box.appendChild(b); }
+    const short = { build: '🏠<br>+1 yapı', produce: '⛵<br>+1 gemi', move: '➤<br>gemi yürüt', trade: '⇄<br>takas' };
+    const what = { build: tk => 'Ana hamleni harcamadan 1 ' + tk.types.map(x => TYPE_NAME[x].toLocaleLowerCase('tr')).join(' ya da ') + ' kurarsın.', produce: () => 'Ana hamleni harcamadan tersanende 1 gemi üretirsin (+' + R.POINTS.gemi + ' puan).', move: () => 'Ana hamleni harcamadan denizdeki bir gemini ' + R.MOVE_RANGE + ' birime kadar ilerletirsin.', trade: () => 'Elindeki bir kartı bir rakibinin rastgele bir kartıyla takas edersin.' };
+    const ch = this.view.choice; if (ch && ch.p === this.me && ch.options) { const b = el('button', 'token-seal kesif', '🃏<br>kart seç'); b.title = 'Keşif kartlarından birini seç'; b.onclick = () => { if (!this.myTurn()) return this.toast('Keşif kartını kendi turunda seçebilirsin.'); this.choiceDismissed = null; this.choiceOpen = null; this.checkChoice(); }; box.appendChild(b); }
+    const explain = (title, body, useFn) => {
+      this.app.modal(title, `<p>${body}</p>${useFn ? '<p class="note">Bu, ödül kartından kazandığın <b>bedava bir hak</b>. Ana hamleni harcamaz. Kullanmazsan tur sonunda kaybolur.</p><div class="row" style="justify-content:center"><button class="plaque" id="tok-use"><span>Şimdi kullan</span></button><button class="plaque sm" id="tok-later"><span>Sonra</span></button></div>' : '<p class="note">Bu bir <b>etkin ödül</b>. Senin bir şey yapmana gerek yok, zamanı gelince kendiliğinden işler.</p>'}`);
+      if (useFn) { $('#tok-use').onclick = () => { this.app.closeModal(); useFn(); }; $('#tok-later').onclick = () => this.app.closeModal(); }
+    };
+    p.tokens.forEach(tk => { const nm = R.CARDS[tk.src] ? R.CARDS[tk.src].name : 'Ödül'; const b = el('button', 'token-seal' + (tk.pend ? ' passive' : ''), short[tk.kind] || nm); b.title = nm;
+      b.onclick = () => explain('Ödül hakkı: ' + nm, (what[tk.kind] ? what[tk.kind](tk) : '') + (tk.pend ? '<br><b>Bu hak bir sonraki turunda açılır.</b>' : ''), tk.pend ? null : () => this.useToken(tk)); box.appendChild(b); });
+    const passive = (html, title, body) => { const b = el('button', 'token-seal passive', html); b.onclick = () => explain(title, body); box.appendChild(b); };
+    if (p.fx.limanGen) passive('⚓<br>liman+', 'Liman Genişletme', 'Bir sonraki iskele ya da tersane inşanda 1 ek yapı hakkı kazanırsın.');
+    if (p.fx.guard) passive('🛡<br>kalkan', 'Koruma Kalkanı', 'Rakibin sana yapacağı ilk saldırı kendiliğinden boşa çıkar.');
+    if (p.fx.endBonus) passive('★<br>+' + p.fx.endBonus, 'Aşama Ödülü', 'Bu tur bitince +' + p.fx.endBonus + ' puan kazanırsın.');
+    if (p.fx.bonusAction) passive('⚡<br>2 hamle', 'İnşaat Desteği', 'Bir sonraki turunda iki ana hamle yapabilirsin.');
+    if (box.children.length) box.insertBefore(el('div', 'rewards-cap', 'Ödül hakların'), box.firstChild);
   };
   GameUI.prototype.renderHand = function () {
     const box = $('#hand'); const p = this.view.players[this.me]; const hand = p.hand.slice();
@@ -199,7 +208,23 @@
   GameUI.prototype.drawReason = function () {
     const v = this.view, t = v.turn; if (v.reaction) return 'Savunma kararı bekleniyor.'; if (!this.myTurn()) return 'Sıra sende değil.'; if (t.drawn) return 'Bu tur zaten kart çektin.'; if (t.cardUsed) return 'Strateji kartı kullandıktan sonra kart çekilemez.'; return null;
   };
+  // Hamle süresi saati (30 sn): her yeni görünümde kalan süre yeniden kurulur
+  GameUI.prototype.renderClock = function () {
+    const v = this.view; let c = $('#turn-clock');
+    if (!c) { c = el('div', 'turn-clock hidden'); c.id = 'turn-clock'; c.innerHTML = '<svg viewBox="0 0 36 36"><circle class="tc-bg" cx="18" cy="18" r="15.5"/><circle class="tc-fg" cx="18" cy="18" r="15.5"/></svg><b></b><small></small>'; $('#hud').appendChild(c); }
+    if (v !== this.clockView) { this.clockView = v; this.clockEnd = v.turnLeft == null || v.winner != null ? null : Date.now() + v.turnLeft; this.lastTickSec = null; }
+    const tick = () => {
+      if (!this.view || this.clockEnd == null) { c.classList.add('hidden'); return; }
+      const left = Math.max(0, this.clockEnd - Date.now()), sec = Math.ceil(left / 1000), mine = this.myTurn();
+      c.classList.remove('hidden'); c.classList.toggle('warn', sec <= 10); c.classList.toggle('theirs', !mine);
+      c.querySelector('b').textContent = sec; c.querySelector('small').textContent = mine ? 'saniye' : esc(this.view.players[this.view.turn.p].name).slice(0, 10);
+      c.querySelector('.tc-fg').style.strokeDashoffset = (97.4 * (1 - left / (R.TURN_SECONDS * 1000))).toFixed(1);
+      if (mine && sec <= 5 && sec > 0 && this.lastTickSec !== sec) { this.lastTickSec = sec; try { SND.play('click'); } catch (e) { } }
+    };
+    tick(); if (!this.clockInt) this.clockInt = setInterval(() => { if (this.view && this.clockEnd != null) tick(); else { const cc = $('#turn-clock'); if (cc) cc.classList.add('hidden'); } }, 250);
+  };
   GameUI.prototype.renderBell = function () {
+    this.renderClock();
     const b = $('#bell'), v = this.view, t = v.turn, p = v.players[this.me]; b.disabled = !this.myTurn() || !!v.reaction; b.classList.toggle('ready', this.myTurn() && t.actions <= 0 && !v.reaction); this.checkReaction(); if (!v.reaction) this.checkChoice();
     // Hamle hakkı bittiğinde ne yapılacağını açıkça söyle
     let hint = $('#turn-hint'); if (!hint) { hint = el('div', 'turn-hint hidden'); hint.id = 'turn-hint'; $('#hud').appendChild(hint); }
@@ -356,10 +381,13 @@
   GameUI.prototype.tap = function (sx, sy, cx, cy) {
     if (!this.view) return; this.closeInfo();
     const ship = this.board.shipAtScreen(sx, sy), cell = this.board.cellAt(sx, sy);
+    // Kart hazırdayken kendi gemine dokunduysan ve gemi kartın hedefi değilse: kart bırakılır, gemi komutu açılır
+    if (this.mode && this.mode.kind === 'aim' && ship && ship.owner === this.me && !(this.mode.hs && this.mode.hs[ship.id])) { this.clearMode(); this.toast('Kart eline geri kondu; gemi seçildi.'); }
+    else if (this.mode && this.mode.kind === 'ship' && ship && ship.owner === this.me && ship.id !== this.mode.ship) { this.clearMode(); }
     if (this.mode && this.mode.tap) { this.mode.tap(cell, ship); return; }
     if (!$('#radial').classList.contains('hidden')) { this.closeRadial(); return; }
-    if (ship) { this.shipMenu(ship, cx, cy); return; }
-    if (cell >= 0) { const st = R.structAt(this.view, cell); if (st) { if (st.type === 'liman' && st.owner === this.me && this.myTurn()) { const waiting = this.view.ships.filter(s => s.inPort === st.id); if (waiting.length) { this.shipMenu(waiting[0], cx, cy); return; } } this.structInfo(st, cx, cy); } }
+    if (ship) { if (ship.owner === this.me && this.myTurn()) this.shipCommand(ship, cx, cy); else this.shipMenu(ship, cx, cy); return; }
+    if (cell >= 0) { const st = R.structAt(this.view, cell); if (st) { if (st.type === 'liman' && st.owner === this.me && this.myTurn()) { const waiting = this.view.ships.filter(s => s.inPort === st.id); if (waiting.length) { this.shipCommand(waiting[0], cx, cy); return; } } this.structInfo(st, cx, cy); } }
   };
 
   // ------------------------------------------------------------------ halka menü ve bilgi kutuları
@@ -439,17 +467,17 @@
     this.board.selShip = sh.id;
   };
   GameUI.prototype.modeTwoLeg = function (sh, card) {
-    const v = this.view; const first = R.reachable(v, sh, R.moveRange(v, sh, 2)); const hl = {}; Object.keys(first).forEach(c => hl[c] = 'move'); let leg1 = null;
+    const v = this.view; const first = R.reachable(v, sh, R.moveRange(v, sh, R.MOVE_RANGE)); const hl = {}; Object.keys(first).forEach(c => hl[c] = 'move'); let leg1 = null;
     const m = { kind: 'two', card, ok: true, text: 'Ek Manevra: ilk hareketin hedefini seç.', hl,
       tap: cell => { if (hl[cell] == null) return this.toast('Işıklı alanlardan birini seç.', 'err');
-        if (leg1 == null) { leg1 = cell; const sim = R.clone(v); const ss = sim.ships.find(x => x.id === sh.id); ss.cell = cell; ss.slow = 0; const r2 = R.reachable(sim, ss, 2); m.hl = {}; Object.keys(r2).forEach(c => m.hl[c] = 'move'); hl2 = m.hl; m.text = 'Ek Manevra: ikinci hareketin hedefini seç (ya da “Tamam”).'; this.board.pending = []; this.setMode(m); return; }
+        if (leg1 == null) { leg1 = cell; const sim = R.clone(v); const ss = sim.ships.find(x => x.id === sh.id); ss.cell = cell; ss.slow = 0; const r2 = R.reachable(sim, ss, R.MOVE_RANGE); m.hl = {}; Object.keys(r2).forEach(c => m.hl[c] = 'move'); hl2 = m.hl; m.text = 'Ek Manevra: ikinci hareketin hedefini seç (ya da “Tamam”).'; this.board.pending = []; this.setMode(m); return; }
         this.send({ type: 'card', card, params: { ship: sh.id, cells: [leg1, cell] } }).then(r => r.ok && this.clearMode()); },
       okFn: () => { if (leg1 == null) return this.toast('Önce ilk hedefi seç.', 'err'); this.send({ type: 'card', card, params: { ship: sh.id, cells: [leg1] } }).then(r => r.ok && this.clearMode()); } };
     let hl2 = null; m.tap = ((orig) => cell => { if (leg1 != null && (!m.hl || m.hl[cell] == null)) return this.toast('Işıklı alanlardan birini seç.', 'err'); orig(cell); })(m.tap);
     this.setMode(m); this.board.selShip = sh.id;
   };
   GameUI.prototype.modeRota = function (sh, card) {
-    const v = this.view; const r = R.reachable(v, sh, R.moveRange(v, sh, 2)); let dest = null;
+    const v = this.view; const r = R.reachable(v, sh, R.moveRange(v, sh, R.MOVE_RANGE)); let dest = null;
     const m = { kind: 'rota', card, text: 'Rota Değişikliği: önce hedefi seç.', hl: {} }; Object.keys(r).forEach(c => m.hl[c] = 'move');
     m.tap = cell => {
       if (dest == null) { if (m.hl[cell] == null) return this.toast('Işıklı alanlardan birini seç.', 'err'); dest = cell; m.hl = {}; R.neighbors(cell).filter(n => R.isSea(n) && (!R.shipAt(v, n) || R.shipAt(v, n).id === sh.id)).forEach(n => m.hl[n] = 'move'); m.text = 'Rota Değişikliği: 1 deniz birimi daha, farklı bir yöne.'; this.setMode(m); return; }
@@ -457,6 +485,39 @@
       this.send({ type: 'card', card, params: { ship: sh.id, cell: dest, extra: cell } }).then(rr => { if (rr.ok) this.clearMode(); else { dest = null; m.hl = {}; Object.keys(r).forEach(c => m.hl[c] = 'move'); m.text = 'Rota Değişikliği: önce hedefi seç.'; this.setMode(m); } });
     };
     this.setMode(m); this.board.selShip = sh.id;
+  };
+  // Gemiye tek dokunuş: gidebileceği yerler mavi, saldırabileceği hedefler kırmızı ışıklanır; dokunduğun yere göre işlem yapılır
+  GameUI.prototype.shipCommand = function (sh, cx, cy) {
+    const v = this.view, p = v.players[this.me];
+    if (sh.cell == null) {
+      const port = v.structures.find(s => s.id === sh.inPort);
+      const why = !this.baseFree() ? 'Bu tur ana hamleni kullandın. Gemiyi bir sonraki turunda denize açabilirsin.' : R.shipMoveBlock(v, sh) ? 'Gemin bu tur hareket edemez (Fırtına ya da abluka).' : !R.portUsable(v, port) ? 'İskele hasarlı ya da abluka altında: gemi denize açılamaz.' : !R.launchCells(v, sh).length ? 'İskelenin önündeki deniz dolu.' : null;
+      if (why) { this.toast(why, 'err'); return this.shipInfo(sh, cx, cy); }
+      return this.modeLaunch(sh);
+    }
+    if (!this.baseFree()) { this.toast('Bu tur ana hamleni kullandın. Gemini bir sonraki turunda yönetebilirsin.', 'err'); return this.shipInfo(sh, cx, cy); }
+    const hl = {}, hs = {}; const act = {};
+    const blk = R.shipMoveBlock(v, sh);
+    if (!blk) Object.keys(R.reachable(v, sh, R.moveRange(v, sh, R.MOVE_RANGE))).forEach(c => { hl[c] = 'move'; act[c] = { type: 'move', ship: sh.id, cell: +c }; });
+    if (p.stage >= 3) {
+      v.ships.filter(o => o.owner !== this.me && o.cell != null && R.neighbors(sh.cell).includes(o.cell)).forEach(o => hs[o.id] = 'target');
+      R.bombardTargets(v, sh).forEach(st => { hl[st.cell] = 'target'; act[st.cell] = { type: 'bombard', ship: sh.id, struct: st.id }; });
+      R.blockadeTargets(v, sh).forEach(pt => { hl[pt.cell] = 'target'; const b = { type: 'blockade', ship: sh.id, port: pt.id }; act[pt.cell] = act[pt.cell] ? { both: [act[pt.cell], b] } : b; });
+    }
+    const atk = Object.keys(hs).length + Object.values(act).filter(a => a.type !== 'move').length;
+    if (!Object.keys(hl).length && !atk) { this.toast(blk ? 'Gemin bu tur hareket edemez.' : 'Gemin şu an hiçbir yere gidemiyor.', 'err'); return this.shipInfo(sh, cx, cy); }
+    const text = (blk ? 'Gemi hareket edemez. ' : 'Mavi: git (en fazla ' + R.moveRange(v, sh, R.MOVE_RANGE) + ' birim). ') + (p.stage >= 3 ? (atk ? 'Kırmızı: saldır.' : 'Rakip gemiye ya da kıyıdaki yapıya yanaşınca saldırabilirsin.') : 'Saldırı 3. aşamada açılır.');
+    const done = r => { if (r.ok) this.clearMode(); };
+    this.setMode({ kind: 'ship', ship: sh.id, text, hl, hs, tap: (cell, ship) => {
+      if (ship && hs[ship.id]) return this.send({ type: 'attack', ship: sh.id, target: ship.id }).then(done);
+      if (ship && ship.id === sh.id) { this.clearMode(); return this.shipInfo(sh, cx, cy); }
+      const a = act[cell]; if (!a) return this.toast('Mavi ya da kırmızı ışıklı bir alana dokun. Vazgeçmek için “İptal”.', 'err');
+      if (a.both) { const st = R.structAt(v, cell); this.app.modal('İskeleye ne yapılsın?', `<p class="note">Gemin ${esc(v.players[st.owner].name)} kaptanın iskelesinin yanında.</p><div class="row" style="justify-content:center"><button class="plaque sm" id="sc-bomb"><span>💥 Saldır</span></button><button class="plaque sm" id="sc-blk"><span>⛓ Abluka</span></button></div><p class="note"><b>Saldır:</b> savunulmazsa iskele hasar alır, +${R.POINTS.sabotaj} puan. <b>Abluka:</b> gemin orada kaldıkça rakip o iskeleden gemi çıkaramaz.</p>`);
+        $('#sc-bomb').onclick = () => { this.app.closeModal(); this.send(a.both.find(x => x.type === 'bombard')).then(done); };
+        $('#sc-blk').onclick = () => { this.app.closeModal(); this.send(a.both.find(x => x.type === 'blockade')).then(done); }; return; }
+      this.send(a).then(done);
+    } });
+    this.board.selShip = sh.id; this.updateInsets(); this.board.fitCells([sh.cell].concat(Object.keys(hl).map(Number)));
   };
   GameUI.prototype.modeLaunch = function (sh) {
     const cells = R.launchCells(this.view, sh); const hl = {}; cells.forEach(c => hl[c] = 'move');
@@ -507,7 +568,7 @@
     const m = { kind: 'multi', card, moves: [], sel: null, ok: true, text: R.CARDS[card].name + ': bir gemi seç, sonra hedefini seç (en fazla ' + max + ' gemi). Bitince “Tamam”.', hs: {} };
     ships.forEach(s => m.hs[s.id] = 'move'); const sim = R.clone(v);
     m.tap = (cell, ship) => {
-      if (ship && ship.owner === this.me && ship.cell != null && !m.moves.some(x => x.ship === ship.id) && m.moves.length < max) { m.sel = ship.id; const ss = sim.ships.find(x => x.id === ship.id); const reach = R.reachable(sim, ss, R.moveRange(sim, ss, 2)); m.hl = {}; Object.keys(reach).forEach(c => m.hl[c] = 'move'); this.board.selShip = ship.id; this.setMode(m); return; }
+      if (ship && ship.owner === this.me && ship.cell != null && !m.moves.some(x => x.ship === ship.id) && m.moves.length < max) { m.sel = ship.id; const ss = sim.ships.find(x => x.id === ship.id); const reach = R.reachable(sim, ss, R.moveRange(sim, ss, R.MOVE_RANGE)); m.hl = {}; Object.keys(reach).forEach(c => m.hl[c] = 'move'); this.board.selShip = ship.id; this.setMode(m); return; }
       if (m.sel != null && m.hl && m.hl[cell]) { m.moves.push({ ship: m.sel, cell }); sim.ships.find(x => x.id === m.sel).cell = cell; delete m.hs[m.sel]; m.sel = null; m.hl = {}; m.text = `${R.CARDS[card].name}: ${m.moves.length}/${max} gemi hazır.` + (m.moves.length < max ? ' Başka gemi seç ya da “Tamam”.' : ' “Tamam”a bas.'); this.setMode(m); }
     };
     m.okFn = () => { if (!m.moves.length) return this.toast('En az bir gemi hareketi seç.', 'err'); this.send({ type: 'card', card, params: { moves: m.moves } }).then(r => r.ok && this.clearMode()); };
@@ -650,7 +711,7 @@
     else if (/yapi_sabotaji/.test(k)) { v.structures.filter(s => s.owner !== me && !s.damaged && (k !== 's1_yapi_sabotaji' || ['ev', 'yol'].includes(s.type))).forEach(s => cells[s.cell] = 'target'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
     else if (k === 's2_kiyi_savunmasi') { R.playerStructs(v, me).filter(s => s.type === 'liman' || s.type === 'tersane').forEach(s => cells[s.cell] = 'ok'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
     else if (k === 's2_gemi_uretim_destegi') { const pt = R.productionPort(v, me); if (pt) R.neighbors(pt.cell).filter(n => R.isSea(n) && !R.shipAt(v, n)).forEach(c => cells[c] = 'move'); resolve = cell => cells[cell] ? { params: { cell } } : null; }
-    else if (k === 's3_hizli_seyir') { mySea.forEach(s => ships[s.id] = 'move'); resolve = (c, ship) => ship && ships[ship.id] ? { mode: () => this.modeMove(ship, R.moveRange(v, ship, 4), k) } : null; }
+    else if (k === 's3_hizli_seyir') { mySea.forEach(s => ships[s.id] = 'move'); resolve = (c, ship) => ship && ships[ship.id] ? { mode: () => this.modeMove(ship, R.moveRange(v, ship, R.MOVE_RANGE + 2), k) } : null; }
     else if (k === 's3_ek_manevra') { mySea.forEach(s => ships[s.id] = 'move'); resolve = (c, ship) => ship && ships[ship.id] ? { mode: () => this.modeTwoLeg(ship, k) } : null; }
     else if (k === 's3_rota_degisikligi') { mySea.forEach(s => ships[s.id] = 'move'); resolve = (c, ship) => ship && ships[ship.id] ? { mode: () => this.modeRota(ship, k) } : null; }
     else if (k === 's3_filo_hareketi') { mySea.forEach(s => ships[s.id] = 'move'); own.forEach(c => cells[c] = 'ok'); resolve = (c, ship) => (ship && ships[ship.id]) || cells[c] ? { mode: () => this.modeMulti(k, 2) } : null; }
@@ -723,7 +784,7 @@
     if (tk.kind === 'produce') return this.send({ type: 'token', token: tk.id, params: {} });
     if (tk.kind === 'move') { const ships = R.playerShips(v, me).filter(s => s.cell != null); if (!ships.length) return this.toast('Denizde gemin yok.', 'err');
       const hs = {}; ships.forEach(s => hs[s.id] = 'move');
-      return this.setMode({ kind: 'tokmove', text: 'Filo Desteği: hareket ettirilecek gemini seç.', hs, tap: (cell, ship) => { if (ship && hs[ship.id]) this.modeMove(ship, R.moveRange(v, ship, 2), null, tk); } }); }
+      return this.setMode({ kind: 'tokmove', text: 'Filo Desteği: hareket ettirilecek gemini seç.', hs, tap: (cell, ship) => { if (ship && hs[ship.id]) this.modeMove(ship, R.moveRange(v, ship, R.MOVE_RANGE), null, tk); } }); }
     if (tk.kind === 'trade') { const rivals = v.players.filter(o => o.idx !== me && o.handCount > 0); const hand = v.players[me].hand; if (!rivals.length || !hand.length) return this.toast('Takas için kart yok.', 'err');
       this.app.modal('Ticaret Avantajı', `<p class="note">Vereceğin kartı ve takas yapacağın kaptanı seç. Karşılığında onun elinden rastgele bir kart alırsın.</p><div class="choice-row">${hand.map(k => `<div class="opt" data-k="${k}">${Art.cardFace(k)}</div>`).join('')}</div><div class="row" style="justify-content:center">${rivals.map(o => `<button class="plaque sm" data-r="${o.idx}"><span>${esc(o.name)}</span></button>`).join('')}</div>`);
       let give = hand[0]; document.querySelectorAll('.choice-row .opt').forEach(o => { o.onclick = () => { give = o.dataset.k; document.querySelectorAll('.choice-row .opt').forEach(x => x.style.outline = x === o ? '3px solid #ffd27a' : ''); }; });

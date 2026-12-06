@@ -29,7 +29,7 @@ function endRound(s) { const n = s.players.length; for (let i = 0; i < n; i++) R
   const s = game(4, 7);
   ok(s.players.every(p => p.hand.length === 2 && new Set(p.hand.map(R.nameOf)).size === 2), 'başlangıçta 2 farklı kart');
   ok(new Set(s.players.map(p => p.hand.slice().sort().join())).size > 1, 'herkese aynı kartlar gelmez');
-  ok(cardTotal(s) === TOTAL && TOTAL === 18 + 16 + 27 + 12 + 6, 'toplam kart sayısı (' + TOTAL + ')');
+  ok(cardTotal(s) === TOTAL && TOTAL === 21 + 19 + 32 + 12 + 6, 'toplam kart sayısı (' + TOTAL + ')');
   const a = game(2, 1), b = game(2, 2); ok(a.decks[1].join() !== b.decks[1].join(), 'desteler her oyunda farklı karışır');
 }
 // --- Bırakılan kartın aynısı geri gelmez
@@ -75,7 +75,7 @@ function withCard(key, n) { const s = game(n || 2, 5); P(s, 0).hand = [key]; ret
 // --- Sabotaj, savunma, onarım, başarısız saldırı + Ceza
 {
   let s = game(2, 9); R.apply(s, 0, { type: 'build', kind: 'ev', cell: inner(s, 0)[0] }); R.apply(s, 0, { type: 'endTurn' });
-  P(s, 1).hand = ['s1_yapi_sabotaji']; const ev0 = s.structures[0];
+  P(s, 0).hand = []; P(s, 1).hand = ['s1_yapi_sabotaji']; const ev0 = s.structures[0];
   ok(R.apply(s, 1, { type: 'card', card: 's1_yapi_sabotaji', params: { struct: ev0.id } }).ok, 'Yapı Sabotajı oynandı');
   ok(s.structures[0].damaged && P(s, 0).score === 0 && P(s, 1).score === 2, 'hasar: yapı puanı düşer, saldıran +2');
   ok(R.counts(s, 0, true).ev === 0, 'hasarlı yapı hedefe sayılmaz');
@@ -218,9 +218,30 @@ function stage3(seed) {
   ok(cardTotal(s) === before, 'kart sayısı korunur');
   const v = R.viewFor(s, 1); ok(v.decks === undefined && v.players[0].hand.length === 0, 'desteler ve rakip eli gizli');
 }
+// --- Gemiden kıyı saldırısı ve hamle süresi
+{
+  const s = game(2, 77); const me = P(s, 0), op = P(s, 1); me.stage = 3; op.hand = []; me.hand = [];
+  const OL = land(s, 1); const coastCell = R.MAP.coast[op.island].find(c => R.neighbors(c).some(n => R.isSea(n)));
+  s.structures.push({ id: 900, owner: 1, type: 'ev', cell: coastCell, damaged: false, pending: false, shield: 0 }); op.score = 2;
+  const sea = R.neighbors(coastCell).find(n => R.isSea(n));
+  s.ships.push({ id: 901, owner: 0, hp: 2, cell: sea, inPort: null, shield: 0, frozen: 0, slow: 0, safe: 0, mustRetreat: true, retreatTurn: 0, blockading: null });
+  ok(R.bombardTargets(s, s.ships[0]).some(x => x.id === 900), 'kıyı saldırısı: komşu rakip yapı hedeflenebilir');
+  const sc = me.score; const r = R.apply(s, 0, { type: 'bombard', ship: 901, struct: 900 });
+  ok(r.ok && s.structures.find(x => x.id === 900).damaged && P(s, 1).score === 0 && P(s, 0).score === sc + R.POINTS.sabotaj, 'kıyı saldırısı: yapı hasar alır, saldıran +2');
+  ok(s.ships[0].retreatTurn === s.turn.n, 'kıyı saldırısı geri çekilme süresini yeniler');
+  ok(!R.apply(s, 0, { type: 'bombard', ship: 901, struct: 900 }).ok, 'hasarlı yapıya ve hamle yokken tekrar saldırılamaz');
+  const s2 = game(2, 78); const me2 = P(s2, 0); me2.stage = 2; const s2b = s2.ships.length;
+  const rr = R.apply(s2, 0, { type: 'bombard', ship: 1, struct: 1 }); ok(!rr.ok, 'kıyı saldırısı 3. aşamadan önce yok');
+  const t0 = s2.turn.p; ok(R.apply(s2, t0, { type: 'timeout' }).ok && s2.turn.p !== t0, 'süre dolunca sıra geçer');
+  // Savunma: elinde Güçlü Savunma varsa sorulur
+  const s3 = game(2, 79); const a3 = P(s3, 0), d3 = P(s3, 1); a3.stage = 3; d3.hand = ['s3_guclu_savunma'];
+  const cc = R.MAP.coast[d3.island].find(c => R.neighbors(c).some(n => R.isSea(n))); s3.structures.push({ id: 700, owner: 1, type: 'ev', cell: cc, damaged: false, pending: false, shield: 0 });
+  s3.ships.push({ id: 701, owner: 0, hp: 2, cell: R.neighbors(cc).find(n => R.isSea(n)), inPort: null, shield: 0, frozen: 0, slow: 0, safe: 0, mustRetreat: false, retreatTurn: 0, blockading: null });
+  ok(R.apply(s3, 0, { type: 'bombard', ship: 701, struct: 700 }).ok && s3.reaction && s3.reaction.victim === 1, 'kıyı saldırısında savunma sorulur');
+}
 // --- Kazanma
 {
-  const s = game(2, 44); const p = P(s, 0); p.stage = 3; p.score = 34; const L = land(s, 0);
+  const s = game(2, 44); const p = P(s, 0); p.stage = 3; p.score = R.WIN.puan - 1; const L = land(s, 0);
   const port = R.MAP.coast[p.island].find(c => R.neighbors(c).some(R.isSea)); s.structures.push({ id: 1, owner: 0, type: 'liman', cell: port, damaged: false, pending: false, shield: 0 });
   s.structures.push({ id: 2, owner: 0, type: 'tersane', cell: R.neighbors(port).find(c => L.includes(c)), damaged: false, pending: false, shield: 0 });
   const free = L.filter(c => !R.structAt(s, c)); ['ev', 'ev', 'ev', 'yol', 'yol'].forEach((k, i) => s.structures.push({ id: 10 + i, owner: 0, type: k, cell: free[i], damaged: false, pending: false, shield: 0 }));

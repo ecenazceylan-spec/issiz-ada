@@ -9,7 +9,7 @@
 
   function LocalGame(opts) {
     this.kind = opts.tutorial ? 'egitim' : 'yerel';
-    this.listeners = []; this.aiDelay = opts.aiDelay || 1000; this.noSave = !!opts.tutorial;
+    this.listeners = []; this.aiDelay = opts.aiDelay || 1000; this.noSave = !!opts.tutorial; this.noTimer = !!opts.tutorial || opts.turnTimer === false;
     if (opts.state) this.state = opts.state;
     else this.state = R.createGame({ seed: (Math.random() * 4294967295) >>> 0, players: opts.players });
     this.humans = this.state.players.filter(p => !p.isAI).map(p => p.idx);
@@ -17,11 +17,12 @@
     this.hotseat = this.humans.length > 1;
     this.save();
   }
-  LocalGame.prototype.view = function () { const v = R.viewFor(this.state, this.me); v.kind = 'game'; v.conn = this.state.players.map(p => p.isAI ? 'ai' : 'on'); return v; };
-  LocalGame.prototype.onView = function (cb) { this.listeners.push(cb); cb(this.view(), [], false); this.kickAI(); };
+  LocalGame.prototype.view = function () { const v = R.viewFor(this.state, this.me); v.kind = 'game'; v.turnLeft = this.deadline && this.state.winner == null ? Math.max(0, this.deadline - Date.now()) : null; v.conn = this.state.players.map(p => p.isAI ? 'ai' : 'on'); return v; };
+  LocalGame.prototype.onView = function (cb) { this.listeners.push(cb); this.armTimer(); cb(this.view(), [], false); this.kickAI(); };
   LocalGame.prototype.emit = function (events) {
     const prevMe = this.me;
     if (this.humans.includes(this.state.turn.p)) this.me = this.state.turn.p;
+    this.armTimer();
     const v = this.view();
     v.seatChanged = prevMe !== this.me;
     this.listeners.forEach(cb => cb(v, events || [], true));
@@ -43,8 +44,16 @@
       this.save(); this.emit(r.events); this.kickAI();
     }, this.aiDelay);
   };
+  // Hamle süresi: insan kaptanın her hamlesi için 30 sn; dolarsa sıra kendiliğinden geçer
+  LocalGame.prototype.armTimer = function () {
+    const st = this.state; const ms = R.TURN_SECONDS * 1000;
+    if (this.noTimer || this.destroyed || st.winner != null || st.reaction || st.players[st.turn.p].isAI) { clearTimeout(this.turnTimer); this.deadline = null; this.timerVer = null; return; }
+    if (this.timerVer === st.version) return;
+    clearTimeout(this.turnTimer); this.timerVer = st.version; this.deadline = Date.now() + ms; const ver = st.version;
+    this.turnTimer = setTimeout(() => { if (this.destroyed || st !== this.state || st.version !== ver || st.winner != null || st.reaction) return; const r = R.apply(st, st.turn.p, { type: 'timeout' }); if (r.ok) { this.save(); this.emit(r.events); this.kickAI(); } }, ms + 400);
+  };
   LocalGame.prototype.save = function () { if (this.noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ t: Date.now(), state: this.state })); } catch (e) { } };
-  LocalGame.prototype.destroy = function () { this.destroyed = true; clearTimeout(this.aiTimer); this.listeners = []; };
+  LocalGame.prototype.destroy = function () { this.destroyed = true; clearTimeout(this.aiTimer); clearTimeout(this.turnTimer); this.listeners = []; };
   LocalGame.saved = function () { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); return s && s.state && s.state.winner == null ? s : null; } catch (e) { return null; } };
   LocalGame.clear = function () { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } };
 

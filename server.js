@@ -41,7 +41,7 @@ function save() {
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       const tmp = DATA_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(Array.from(rooms.values())));
+      fs.writeFileSync(tmp, JSON.stringify(Array.from(rooms.values()), (k, v) => (k === 'aiTimer' || k === 'reactTimer' || k === 'turnTimer' || k === 'turnDeadline' || k === 'turnVer') ? undefined : v));
       fs.renameSync(tmp, DATA_FILE);
     } catch (e) { console.error('Kayıt hatası', e.message); }
   }, 400);
@@ -77,6 +77,7 @@ function lobbyView(room, me) {
 function gameView(room, me) {
   const v = R.viewFor(room.state, me);
   v.kind = 'game'; v.code = room.code;
+  v.turnLeft = room.turnDeadline && room.state.winner == null && !room.state.reaction ? Math.max(0, room.turnDeadline - Date.now()) : null;
   v.conn = room.slots.map(s => s.isAI ? 'ai' : (s.connected ? 'on' : (s.aiActive ? 'ai-yedek' : 'off')));
   return v;
 }
@@ -96,7 +97,16 @@ function scheduleAI(room) {
   const aiTurn = slot.isAI || (room.aiReplace && !slot.connected && slot.aiActive);
   // Savunma kararı bekleyen insan kaptan: çevrimdışıysa ya da 40 sn içinde karar vermezse savunma yapılmamış sayılır
   if (!aiTurn && st.reaction) { clearTimeout(room.reactTimer); const v = st.version; room.reactTimer = setTimeout(() => { const cur = room.state; if (!cur || !cur.reaction || cur.version !== v) return; R.apply(cur, cur.reaction.victim, { type: 'react', use: false }); afterChange(room); }, slot.connected ? 40000 : 8000); return; }
-  if (!aiTurn) return;
+  if (!aiTurn) {
+    // Hamle süresi: insan kaptanın her hamlesi için 30 sn; süre dolarsa sıra geçer
+    if (st.reaction) { clearTimeout(room.turnTimer); room.turnDeadline = null; room.turnVer = null; return; }
+    if (room.turnVer === st.version) return;
+    clearTimeout(room.turnTimer); room.turnVer = st.version; room.turnDeadline = Date.now() + R.TURN_SECONDS * 1000;
+    const ver = st.version;
+    room.turnTimer = setTimeout(() => { const cur = room.state; if (!cur || cur.version !== ver || cur.winner != null || cur.reaction || room.status !== 'playing') return; const r = R.apply(cur, cur.turn.p, { type: 'timeout' }); if (r.ok) afterChange(room); }, R.TURN_SECONDS * 1000 + 600);
+    return;
+  }
+  clearTimeout(room.turnTimer); room.turnDeadline = null; room.turnVer = null;
   room.aiTimer = setTimeout(() => {
     room.aiTimer = null;
     const cur = room.state; if (cur.winner != null || room.status !== 'playing') return;
@@ -110,7 +120,7 @@ function scheduleAI(room) {
 }
 function afterChange(room) {
   if (room.state && room.state.winner != null) room.status = 'ended';
-  touch(room); push(room); scheduleAI(room);
+  touch(room); scheduleAI(room); push(room);
 }
 // Bağlantısı kopan oyuncunun yerine YZ (yalnızca oda ayarı açıksa)
 setInterval(() => {
@@ -162,7 +172,7 @@ async function api(req, res, url) {
     res.write('retry: 2000\n\n');
     const conn = { res, slot }; if (!streams.has(code)) streams.set(code, new Set()); streams.get(code).add(conn);
     const s = room.slots[slot]; s.connected = true; s.lastSeen = Date.now(); s.aiActive = false;
-    push(room); scheduleAI(room);
+    scheduleAI(room); push(room);
     const hb = setInterval(() => { try { res.write(': nabız\n\n'); s.lastSeen = Date.now(); } catch (e) { } }, 20000);
     req.on('close', () => {
       clearInterval(hb); const set = streams.get(code); if (set) set.delete(conn);

@@ -896,3 +896,22 @@ body.aiming #hand .hand-card { transition: transform .25s; }
 .rb-btns { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
 @media (max-height: 500px), (max-width: 600px) { .rb-card { width: 78px; height: 117px; --card-w: 78px; } .react-box { gap: 10px; } .rb-text { font-size: 12px; } .rb-text ul { font-size: 11px; } .rb-btns .plaque.main { font-size: 15px; padding: 7px 18px; } }
 .rb-btns .plaque.sm { padding-left: 24px !important; padding-right: 24px !important; }
+/* El kutusunun boş kısmı alttaki ödül mühürlerini ve haritayı kapatmasın */
+.hand { pointer-events: none; } .hand .hand-card, .hand button { pointer-events: auto; }
+.rewards { z-index: 6; }
+.token-seal { cursor: pointer; }
+.rewards { align-items: flex-end; }
+.rewards-cap { position: absolute; left: 0; top: -15px; font: 700 10px var(--head); color: #ffe6a8; text-shadow: 0 1px 2px #000; white-space: nowrap; pointer-events: none; }
+.token-seal { font-size: 9px !important; line-height: 1.15; }
+@media (max-height: 520px) { .rewards-cap { font-size: 8px; top: -12px; } .token-seal { font-size: 7.5px !important; } }
+/* Hamle süresi saati */
+.turn-clock { position: absolute; right: calc(20px + var(--safe-r)); bottom: calc(132px + var(--safe-b)); width: 62px; height: 62px; display: grid; place-items: center; pointer-events: none; z-index: 7; filter: drop-shadow(0 3px 5px rgba(0,0,0,.6)); }
+.turn-clock svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.turn-clock .tc-bg { fill: rgba(30,18,6,.82); stroke: #5a3a10; stroke-width: 3; }
+.turn-clock .tc-fg { fill: none; stroke: #ffd27a; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 97.4; transition: stroke-dashoffset .25s linear, stroke .3s; }
+.turn-clock b { position: relative; font: 700 21px var(--head); color: #ffe6a8; line-height: 1; margin-top: -6px; }
+.turn-clock small { position: absolute; bottom: 11px; font: 600 8px var(--head); color: #e8cf98; max-width: 54px; overflow: hidden; white-space: nowrap; }
+.turn-clock.theirs { opacity: .8; } .turn-clock.theirs .tc-fg { stroke: #9cc4e8; }
+.turn-clock.warn .tc-fg { stroke: #ff5a3c; } .turn-clock.warn b { color: #ffb4a2; animation: tcPulse 1s ease-in-out infinite; }
+@keyframes tcPulse { 50% { transform: scale(1.18); } }
+@media (max-height: 520px) { .turn-clock { width: 46px; height: 46px; right: calc(14px + var(--safe-r)); bottom: calc(96px + var(--safe-b)); } .turn-clock b { font-size: 15px; margin-top: -4px; } .turn-clock small { font-size: 6.5px; bottom: 7px; } }

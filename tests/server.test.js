@@ -101,8 +101,8 @@ async function until(fn, ms = 4000) { const t = Date.now(); while (Date.now() - 
   ok((await req('POST', `/api/rooms/${c2.body.code}/lobby`, { token: c2.body.token, op: 'start' })).body.ok, 'YZ rakibi olan oda başladı');
   const AI = require('../shared/ai.js');
   const room2 = rooms.get(c2.body.code); let guard = 0;
-  while (room2.state.winner == null && guard++ < 3000) {
-    if (room2.state.turn.p === 0) { const a = AI.nextAction(room2.state, 0); await req('POST', `/api/rooms/${c2.body.code}/action`, { token: c2.body.token, id: 'g' + guard, action: a }); }
+  while (room2.state.winner == null && guard++ < 30000) {
+    if (R.pendingActor(room2.state) === 0) { const a = AI.nextAction(room2.state, 0) || { type: 'endTurn' }; await req('POST', `/api/rooms/${c2.body.code}/action`, { token: c2.body.token, id: 'g' + guard, action: a }); }
     else await wait(10);
   }
   ok(room2.state.winner != null && room2.status === 'ended', 'sunucu üzerinden YZ ile tam oyun tamamlandı (kazanan: ' + (room2.state.winner != null ? room2.state.players[room2.state.winner].name : '-') + ')');

@@ -59,8 +59,9 @@
   const POINTS = { ev: 2, yol: 1, liman: 3, tersane: 3, gemi: 5, asama: 2, batirma: 2, kayip: -5, sabotaj: 2 };
   const STRUCT_TYPES = ['ev', 'yol', 'liman', 'tersane'];
   const TYPE_NAME = { ev: 'ev', yol: 'yol', liman: 'iskele', tersane: 'tersane' };
-  const SHIP_HP = 2, MOVE_RANGE = 2, HAND_LIMIT = 4, START_HAND = 2;
-  const WIN = { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 3, puan: 35 };
+  const TURN_SECONDS = 30;
+  const SHIP_MAX = 4, SHIP_HP = 2, MOVE_RANGE = 3, HAND_LIMIT = 4, START_HAND = 2;
+  const WIN = { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 3, puan: 50 };
   const STAGE_GOALS = { 1: { ev: 2, yol: 2 }, 2: { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 1 }, 3: WIN };
   const STAGE_NAMES = { 1: 'Kayıp Topraklar', 2: 'Yelkenlerin Yükselişi', 3: 'Denizlerin Hâkimiyeti' };
   const FACTIONS = [
@@ -74,10 +75,10 @@
   // deck: 1, 2, 3, 'odul', 'ceza' · copies: destedeki adet · free: temel hamleyi tüketmez · reactive: kendiliğinden kullanılır
   const CARDS = {
     s1_insaat_destegi: { deck: 1, copies: 2, name: 'İnşaat Desteği', cat: 'insaat', text: 'Bu kartı kullandığında bir sonraki turunda iki ana hamle yapabilirsin. Kartı kullandığın turda ek hamle kazanamazsın.' },
-    s1_yol_engeli: { deck: 1, copies: 2, name: 'Yol Engeli', cat: 'saldiri', text: 'Seçtiğin rakibin bir sonraki yol inşasını engelle.' },
+    s1_yol_engeli: { deck: 1, copies: 3, name: 'Yol Engeli', cat: 'saldiri', text: 'Seçtiğin rakibin bir sonraki yol inşasını engelle.' },
     s1_guclu_savunma: { deck: 1, copies: 2, name: 'Güçlü Savunma', cat: 'savunma', reactive: true, text: 'Sana yönelik bir sabotaj veya saldırı kartını iptal et.' },
     s1_asama_odulu: { deck: 1, copies: 2, name: 'Aşama Ödülü', cat: 'ozel', text: 'Bu tur sonunda +5 puan kazan.' },
-    s1_yapi_sabotaji: { deck: 1, copies: 2, name: 'Yapı Sabotajı', cat: 'saldiri', text: 'Rakibin bir evine veya yoluna zarar ver. (Savunulmazsa +2 puan kazan.)' },
+    s1_yapi_sabotaji: { deck: 1, copies: 4, name: 'Yapı Sabotajı', cat: 'saldiri', text: 'Rakibin bir evine veya yoluna zarar ver. (Savunulmazsa +2 puan kazan.)' },
     s1_yol_genisletme: { deck: 1, copies: 2, name: 'Yol Genişletme', cat: 'insaat', text: 'Tek ana hamlede birbirine bağlantılı 2 yol inşa et.' },
     s1_acil_onarim: { deck: 1, copies: 2, name: 'Acil Onarım', cat: 'savunma', text: 'Hasarlı bir ev veya yolu onar.' },
     s1_cifte_insaat: { deck: 1, copies: 2, name: 'Çifte İnşaat', cat: 'insaat', text: 'Tek ana hamlede 2 yapı inşa et (ev, yol veya ikisi birlikte).' },
@@ -85,22 +86,22 @@
 
     s2_gemi_uretim_destegi: { deck: 2, copies: 2, name: 'Gemi Üretim Desteği', cat: 'denizcilik', text: 'İlk gemini ürettiğinde aynı hamlede iskelenin önündeki ilk deniz birimine yerleştir.' },
     s2_hizli_insaat: { deck: 2, copies: 2, name: 'Hızlı İnşaat', cat: 'insaat', free: true, text: 'Ana hamleni harcamadan 1 iskele veya tersane inşa et.' },
-    s2_insaat_gecikmesi: { deck: 2, copies: 2, name: 'İnşaat Gecikmesi', cat: 'saldiri', text: 'Seçtiğin rakibin bir sonraki turda inşa edeceği yapı türünü engelle.' },
+    s2_insaat_gecikmesi: { deck: 2, copies: 3, name: 'İnşaat Gecikmesi', cat: 'saldiri', text: 'Seçtiğin rakibin bir sonraki turda inşa edeceği yapı türünü engelle.' },
     s2_guclu_savunma: { deck: 2, copies: 2, name: 'Güçlü Savunma', cat: 'savunma', reactive: true, text: 'Sana yönelik bir saldırı veya sabotajı iptal et.' },
     s2_acil_onarim: { deck: 2, copies: 2, name: 'Acil Onarım', cat: 'savunma', text: 'Hasar almış bir yapını onar ve puanını geri kazan.' },
     s2_kiyi_savunmasi: { deck: 2, copies: 2, name: 'Kıyı Savunması', cat: 'savunma', text: 'Bu kartı oynadığında iskeleni veya tersaneni seç. Seçtiğin yapı rakiplerinin bir sonraki sabotaj girişimine karşı korunur.' },
     s2_insaat_sabotaji: { deck: 2, copies: 2, name: 'İnşaat Sabotajı', cat: 'saldiri', reactive: true, text: 'Rakibin iskele veya tersane inşa ettiğinde bu kartı kullan. İnşa edilen yapı tamamlanır ancak ilk turunda puan kazandırmaz. Bir sonraki turda puanı aktif olur.' },
-    s2_yapi_sabotaji: { deck: 2, copies: 2, name: 'Yapı Sabotajı', cat: 'saldiri', text: 'Rakibinin bir yapısına saldır. Savunulmazsa yapı hasar alır ve +2 puan kazanırsın.' },
+    s2_yapi_sabotaji: { deck: 2, copies: 4, name: 'Yapı Sabotajı', cat: 'saldiri', text: 'Rakibinin bir yapısına saldır. Savunulmazsa yapı hasar alır ve +2 puan kazanırsın.' },
 
     s3_hizli_seyir: { deck: 3, copies: 2, name: 'Hızlı Seyir', cat: 'denizcilik', text: 'Bir geminin normal hareket mesafesine ek olarak +2 deniz birimi ilerlet.' },
     s3_ek_manevra: { deck: 3, copies: 2, name: 'Ek Manevra', cat: 'denizcilik', text: 'Bir gemine bu tur ikinci bir hareket hakkı ver.' },
     s3_rota_degisikligi: { deck: 3, copies: 2, name: 'Rota Değişikliği', cat: 'denizcilik', text: 'Bir geminin hareketini tamamladıktan sonra 1 deniz birimi daha farklı bir yöne ilerlet.' },
     s3_filo_hareketi: { deck: 3, copies: 2, name: 'Filo Hareketi', cat: 'denizcilik', text: 'İki gemini aynı turda hareket ettir.' },
     s3_guvenli_gecis: { deck: 3, copies: 2, name: 'Güvenli Geçiş', cat: 'savunma', text: 'Bir gemini bu tur rakibin hareket engelleme kartlarından koru.' },
-    s3_deniz_ablukasi: { deck: 3, copies: 2, name: 'Deniz Ablukası', cat: 'saldiri', text: 'Rakibinin bir gemisi sonraki deniz hamlesini yapamaz.' },
-    s3_yapi_sabotaji: { deck: 3, copies: 2, name: 'Yapı Sabotajı', cat: 'saldiri', text: 'Rakibinin bir yapısına saldır. Savunulmazsa yapı hasar alır ve +2 puan kazanırsın.' },
-    s3_liman_baskini: { deck: 3, copies: 2, name: 'Liman Baskını', cat: 'saldiri', text: 'Gemin rakip adanın kıyısındaysa rakibin iskelesine saldırabilirsin.' },
-    s3_gemi_engeli: { deck: 3, copies: 2, name: 'Gemi Engeli', cat: 'saldiri', text: 'Rakibin seçtiğin gemisi bir sonraki hareketinde en fazla 1 deniz birimi ilerleyebilir.' },
+    s3_deniz_ablukasi: { deck: 3, copies: 3, name: 'Deniz Ablukası', cat: 'saldiri', text: 'Rakibinin bir gemisi sonraki deniz hamlesini yapamaz.' },
+    s3_yapi_sabotaji: { deck: 3, copies: 4, name: 'Yapı Sabotajı', cat: 'saldiri', text: 'Rakibinin bir yapısına saldır. Savunulmazsa yapı hasar alır ve +2 puan kazanırsın.' },
+    s3_liman_baskini: { deck: 3, copies: 3, name: 'Liman Baskını', cat: 'saldiri', text: 'Gemin rakip adanın kıyısındaysa rakibin iskelesine saldırabilirsin.' },
+    s3_gemi_engeli: { deck: 3, copies: 3, name: 'Gemi Engeli', cat: 'saldiri', text: 'Rakibin seçtiğin gemisi bir sonraki hareketinde en fazla 1 deniz birimi ilerleyebilir.' },
     s3_guclu_savunma: { deck: 3, copies: 2, name: 'Güçlü Savunma', cat: 'savunma', reactive: true, text: 'Sana yönelik bir saldırıyı veya sabotajı iptal et.' },
     s3_acil_onarim: { deck: 3, copies: 2, name: 'Acil Onarım', cat: 'savunma', text: 'Hasarlı bir yapını onar ve kaybettiğin yapı puanını geri kazan.' },
     s3_filo_korumasi: { deck: 3, copies: 2, name: 'Filo Koruması', cat: 'savunma', text: 'Seçtiğin gemiyi rakibin bir sonraki deniz saldırısına karşı koru.' },
@@ -229,6 +230,7 @@
     if (!playerStructs(state, pi, 'liman').length) return 'Önce bir iskele kurmalısın.';
     if (!playerStructs(state, pi, 'tersane', true).length) return 'Hasarsız bir tersanen olmalı.';
     if (!productionPort(state, pi)) return 'İskelelerin abluka altında veya hasarlı.';
+    if (playerShips(state, pi).length >= SHIP_MAX) return 'Filon dolu: en fazla ' + SHIP_MAX + ' gemin olabilir. Puan için saldır ya da yapı kur.';
     return null;
   }
   function launchCells(state, ship) { const port = state.structures.find(s => s.id === ship.inPort); if (!port) return []; return neighbors(port.cell).filter(n => isSea(n) && !shipAt(state, n)); }
@@ -485,6 +487,8 @@
       for (const n of neighbors(c)) { if (d[n] != null || !isSea(n)) continue; const o = shipAt(state, n); if (o && o !== s) continue; d[n] = d[c] + 1; prev[n] = c; q.push(n); } }
     const path = []; let c = goal; while (c != null) { path.unshift(c); c = prev[c]; } return path;
   }
+  // Gemiden kıyı saldırısı: geminin komşu kara biriminde duran, hasarsız rakip yapılar
+  function bombardTargets(state, s) { if (!s || s.cell == null) return []; const nb = neighbors(s.cell); return state.structures.filter(x => x.owner !== s.owner && !x.damaged && nb.includes(x.cell)); }
   function shipAttack(state, pi, s, tg, label) {
     const p = state.players[pi];
     ev(state, { type: 'attack', p: pi, ship: s.id, target: tg.id, from: s.cell, to: tg.cell });
@@ -565,7 +569,16 @@
         const s = ownShip(state, pi, a.ship); if (!s || s.cell == null) return 'Denizdeki bir gemini seç.';
         const tg = state.ships.find(x => x.id === a.target); if (!tg || tg.owner === pi || tg.cell == null) return 'Geçerli bir rakip gemi seç.';
         if (!neighbors(s.cell).includes(tg.cell)) return 'Normal saldırı için rakip gemi komşu deniz biriminde olmalı.';
-        shipAttack(state, pi, s, tg); useAction(state); break;
+        if (s.mustRetreat) s.retreatTurn = state.turn.n; shipAttack(state, pi, s, tg); useAction(state); break;
+      }
+      case 'bombard': {
+        if ((e = needBase(state))) return e; if (p.stage < 3) return 'Kıyı saldırısı 3. aşamada açılır.';
+        const s = ownShip(state, pi, a.ship); if (!s || s.cell == null) return 'Denizdeki bir gemini seç.';
+        const st = state.structures.find(x => x.id === a.struct); if (!st || st.owner === pi) return 'Bir rakip yapı seç.';
+        if (!bombardTargets(state, s).includes(st)) return st.damaged ? 'Bu yapı zaten hasarlı.' : 'Gemin bu yapının hemen yanındaki deniz biriminde olmalı.';
+        ev(state, { type: 'attack', p: pi, ship: s.id, struct: st.id, from: s.cell, to: st.cell });
+        if (s.mustRetreat) s.retreatTurn = state.turn.n;
+        sabotage(state, pi, st, POINTS.sabotaj, 'Gemi Saldırısı'); useAction(state); break;
       }
       case 'blockade': {
         if ((e = needBase(state))) return e; if (p.stage < 3) return 'Abluka 3. aşamada açılır.';
@@ -609,7 +622,8 @@
         p.tokens = p.tokens.filter(x => x !== tk);
         ev(state, { type: 'token', p: pi, src: tk.src }); break;
       }
-      case 'endTurn': {
+      case 'timeout': case 'endTurn': {
+        if (a.type === 'timeout') { addLog(state, pi, p.name + ' kaptanın hamle süresi doldu; sıra geçti.', 'turn'); ev(state, { type: 'timeout', p: pi }); }
         if (state.choice && state.choice.p === pi) autoChoose(state, pi);
         endTurnInternal(state); return null;
       }
@@ -683,7 +697,7 @@
       }
       case 's3_filo_korumasi': { const s = ownShip(state, pi, pr.ship); if (!s) return 'Korunacak gemini seç.'; s.shield = 1; ev(state, { type: 'shieldUp', p: pi, ship: s.id }); addLog(state, pi, p.name + ' bir gemisini Filo Koruması altına aldı.', 'card'); return null; }
       case 's3_hizli_gemi_uretimi': { const e = canProduce(state, pi); if (e) return e; produceShip(state, pi, productionPort(state, pi)); return null; }
-      case 's3_cifte_uretim': { const e = canProduce(state, pi); if (e) return e; const port = productionPort(state, pi); produceShip(state, pi, port); produceShip(state, pi, port); return null; }
+      case 's3_cifte_uretim': { const e = canProduce(state, pi); if (e) return e; if (playerShips(state, pi).length + 2 > SHIP_MAX) return 'Filonda 2 gemilik yer yok (en fazla ' + SHIP_MAX + ').'; const port = productionPort(state, pi); produceShip(state, pi, port); produceShip(state, pi, port); return null; }
       case 's3_deniz_kesfi': { startChoice(state, pi, 3, key); return null; }
     }
     return 'Bilinmeyen kart.';
@@ -703,7 +717,7 @@
   function test(state, pi, action) { const w = clone(state); w.events = []; if (!w.decks) { w.decks = {}; w.discard = {}; DECK_IDS.forEach(d => { w.decks[d] = []; w.discard[d] = []; }); w.rng = 1; } try { return applyInner(w, pi, action) || null; } catch (e) { return e.message; } }
 
   return {
-    pendingActor, COLS, ROWS, ISLANDS, CENTER, MAP, SEATS, POINTS, SHIP_HP, MOVE_RANGE, HAND_LIMIT, START_HAND, WIN, STAGE_GOALS, STAGE_NAMES, TYPE_NAME,
+    pendingActor, bombardTargets, TURN_SECONDS, SHIP_MAX, COLS, ROWS, ISLANDS, CENTER, MAP, SEATS, POINTS, SHIP_HP, MOVE_RANGE, HAND_LIMIT, START_HAND, WIN, STAGE_GOALS, STAGE_NAMES, TYPE_NAME,
     FACTIONS, CARDS, DECKS, DECK_IDS, DECK_NAMES, STORY,
     cellId, cellCR, neighbors, hexDist, isSea, dirIndex,
     createGame, apply, test, viewFor, goalsFor, counts, meets, nameOf,

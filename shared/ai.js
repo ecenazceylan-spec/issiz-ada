@@ -22,8 +22,11 @@
       if (sh.cell != null) {
         const enemies = s.ships.filter(o => o.owner !== pi && o.cell != null && s.players[o.owner].stage >= 3 && R.hexDist(o.cell, sh.cell) <= 3);
         if (enemies.length && !sh.shield) v -= enemies.length * (sh.hp === 1 ? 5 : 2);
-        if (sh.mustRetreat && sh.blockading == null) v -= (sh.retreatTurn < s.turn.n ? 25 : 4);
+        const canHit = p.stage >= 3 && R.bombardTargets(s, sh).length > 0;
+        if (sh.mustRetreat && sh.blockading == null) v -= (sh.retreatTurn < s.turn.n ? 25 : canHit ? 0 : 4);
+        if (canHit) v += 6;
         if (sh.blockading != null) v += 6;
+        if (p.stage >= 3) { const rs = s.structures.filter(x => x.owner !== pi && !x.damaged); if (rs.length) { const d = Math.min(...rs.map(x => R.hexDist(x.cell, sh.cell))); v += Math.max(0, 40 - d * 4); } }
         if (p.stage >= 3) { const near = s.ships.filter(o => o.owner !== pi && o.cell != null); if (near.length) { const d = Math.min(...near.map(o => R.hexDist(o.cell, sh.cell))); v += Math.max(0, 6 - d) * 0.8; } }
       } else if (sh.inPort != null) v -= 1;
     });
@@ -62,10 +65,10 @@
       case 's2_hizli_insaat': ['liman', 'tersane'].forEach(k => { const c = bestCells(s, pi, k, null, 1)[0]; if (c != null) out.push({ kind: k, cell: c }); }); break;
       case 's2_gemi_uretim_destegi': { const pt = R.productionPort(s, pi); if (pt) R.neighbors(pt.cell).filter(n => R.isSea(n) && !R.shipAt(s, n)).slice(0, 2).forEach(c => out.push({ cell: c })); break; }
       case 's2_kiyi_savunmasi': R.playerStructs(s, pi).filter(x => (x.type === 'liman' || x.type === 'tersane') && !x.shield).forEach(x => out.push({ struct: x.id })); break;
-      case 's3_hizli_seyir': mine.forEach(sh => seaMoves(s, sh, 4).forEach(c => out.push({ ship: sh.id, cell: c }))); break;
-      case 's3_ek_manevra': mine.forEach(sh => seaMoves(s, sh, 2).forEach(c => out.push({ ship: sh.id, cells: [c] }))); break;
-      case 's3_rota_degisikligi': mine.forEach(sh => seaMoves(s, sh, 2).slice(0, 6).forEach(c => R.neighbors(c).filter(n => R.isSea(n) && !R.shipAt(s, n)).forEach(x => out.push({ ship: sh.id, cell: c, extra: x })))); break;
-      case 's3_filo_hareketi': if (mine.length) { const mv = []; mine.slice(0, 2).forEach(sh => { const c = seaMoves(s, sh, 2)[0]; if (c != null) mv.push({ ship: sh.id, cell: c }); }); if (mv.length) out.push({ moves: mv }); } break;
+      case 's3_hizli_seyir': mine.forEach(sh => seaMoves(s, sh, R.MOVE_RANGE + 2).forEach(c => out.push({ ship: sh.id, cell: c }))); break;
+      case 's3_ek_manevra': mine.forEach(sh => seaMoves(s, sh, R.MOVE_RANGE).forEach(c => out.push({ ship: sh.id, cells: [c] }))); break;
+      case 's3_rota_degisikligi': mine.forEach(sh => seaMoves(s, sh, R.MOVE_RANGE).slice(0, 6).forEach(c => R.neighbors(c).filter(n => R.isSea(n) && !R.shipAt(s, n)).forEach(x => out.push({ ship: sh.id, cell: c, extra: x })))); break;
+      case 's3_filo_hareketi': if (mine.length) { const mv = []; mine.slice(0, 2).forEach(sh => { const c = seaMoves(s, sh, R.MOVE_RANGE)[0]; if (c != null) mv.push({ ship: sh.id, cell: c }); }); if (mv.length) out.push({ moves: mv }); } break;
       case 's3_guvenli_gecis': case 's3_filo_korumasi': mine.forEach(sh => out.push({ ship: sh.id })); break;
       case 's3_deniz_ablukasi': case 's3_gemi_engeli': theirShips.forEach(sh => out.push({ ship: sh.id })); break;
       case 's3_liman_baskini': s.structures.filter(x => x.type === 'liman' && x.owner !== pi && !x.damaged).forEach(pt => mine.filter(sh => R.MAP.zone[s.players[pt.owner].island].includes(sh.cell)).forEach(sh => out.push({ ship: sh.id, port: pt.id }))); break;
@@ -79,9 +82,10 @@
     R.playerShips(s, pi).forEach(sh => {
       if (sh.inPort != null) R.launchCells(s, sh).slice(0, 3).forEach(cell => out.push({ type: 'launch', ship: sh.id, cell }));
       if (sh.cell != null) {
-        seaMoves(s, sh, R.moveRange(s, sh, 2)).forEach(cell => out.push({ type: 'move', ship: sh.id, cell }));
+        seaMoves(s, sh, R.moveRange(s, sh, R.MOVE_RANGE)).forEach(cell => out.push({ type: 'move', ship: sh.id, cell }));
         s.ships.filter(o => o.owner !== pi && o.cell != null && R.neighbors(sh.cell).includes(o.cell)).forEach(o => out.push({ type: 'attack', ship: sh.id, target: o.id }));
         R.blockadeTargets(s, sh).forEach(pt => out.push({ type: 'blockade', ship: sh.id, port: pt.id }));
+        if (p.stage >= 3) R.bombardTargets(s, sh).forEach(st => out.push({ type: 'bombard', ship: sh.id, struct: st.id }));
       }
     });
     p.hand.forEach(k => { if (R.CARDS[k].reactive) return; cardOptions(s, pi, k).forEach(params => out.push({ type: 'card', card: k, params })); });
@@ -90,6 +94,7 @@
   function riskyAttack(s, a, pi) { // görünen kalkanlara saldırma (rakip eli görünmez: Güçlü Savunma riski bilinmez)
     let victim = null, target = null;
     if (a.type === 'attack') { target = s.ships.find(x => x.id === a.target); victim = target && target.owner; }
+    if (a.type === 'bombard') { target = s.structures.find(x => x.id === a.struct); victim = target && target.owner; }
     if (a.type === 'card' && a.params && a.params.struct && /sabotaji/.test(a.card)) { target = s.structures.find(x => x.id === a.params.struct); victim = target && target.owner; }
     if (a.type === 'card' && a.card === 's3_liman_baskini') { target = s.structures.find(x => x.id === a.params.port); victim = target && target.owner; }
     if (victim == null) return false;
@@ -99,7 +104,7 @@
     const p = s.players[pi];
     if (tk.kind === 'build') { for (const k of needTypes(s, pi)) { if (!tk.types.includes(k)) continue; const c = bestCells(s, pi, k, null, 1)[0]; if (c != null) return { type: 'token', token: tk.id, params: { kind: k, cell: c } }; } }
     if (tk.kind === 'produce' && !R.canProduce(s, pi)) return { type: 'token', token: tk.id, params: {} };
-    if (tk.kind === 'move') { const sh = R.playerShips(s, pi).find(x => x.cell != null && !R.shipMoveBlock(s, x)); if (sh) { const c = seaMoves(s, sh, R.moveRange(s, sh, 2))[0]; if (c != null) return { type: 'token', token: tk.id, params: { ship: sh.id, cell: c } }; } }
+    if (tk.kind === 'move') { const sh = R.playerShips(s, pi).find(x => x.cell != null && !R.shipMoveBlock(s, x)); if (sh) { const c = seaMoves(s, sh, R.moveRange(s, sh, R.MOVE_RANGE))[0]; if (c != null) return { type: 'token', token: tk.id, params: { ship: sh.id, cell: c } }; } }
     if (tk.kind === 'trade' && p.hand.length) { const r = s.players.find(o => o.idx !== pi && o.handCount > 0); if (r) return { type: 'token', token: tk.id, params: { target: r.idx, give: p.hand.find(k => R.CARDS[k].deck !== p.stage) || p.hand[0] } }; }
     return null;
   }

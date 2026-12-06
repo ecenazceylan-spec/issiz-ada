@@ -99,3 +99,11 @@ Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0
 - Savun: saldırı boşa çıkar, saldıran Ceza kartı çeker ve bir hamle kaybeder, savunan Ödül kartı kazanır. Savunma yapma: saldırı hedefini vurur, kart elde kalır.
 - Çevrim içi oyunda karar süresi 40 saniyedir; süre dolarsa ya da kaptan çevrimdışıysa savunma yapılmamış sayılır. Yapay zekâ kaptanlar elinde kart varsa savunur.
 - Önceden kurulan korumalar (Koruma Kalkanı, Kıyı Savunması, Filo Koruması) zaten bilerek oynandığı için kendiliğinden işler.
+
+## Deniz savaşı ve oyun süresi (güncelleme)
+- **Gemiye tek dokunuş:** gemine dokununca gidebileceği yerler mavi, saldırabileceği hedefler kırmızı ışıklanır. Ayrı menü yok.
+- **Kıyı saldırısı (yeni):** 3. aşamada gemin rakip adanın kıyısına yanaşınca hemen yanındaki ev, yol, iskele ya da tersaneye ateş açabilir (ana hamle). Savunulmazsa yapı hasar alır, saldıran +2 puan kazanır. Güçlü Savunma, Koruma Kalkanı ve Kıyı Savunması bu saldırıya karşı da geçerlidir. Saldırı yapan gemi rakip kıyısında bir tur daha kalabilir.
+- **Gemi menzili:** bir hamlede 2 yerine **3** deniz birimi.
+- **Filo sınırı:** her kaptanın en fazla **4** gemisi olabilir (gemi üreterek hızla puan toplamayı sınırlar).
+- **Zafer puanı:** 35 yerine **50**. Saldırı kartları çoğaltıldı (Yapı Sabotajı 4'er, Yol Engeli, İnşaat Gecikmesi, Deniz Ablukası, Liman Baskını, Gemi Engeli 3'er).
+- **Hamle süresi:** her hamle için 30 saniye. Süre dolarsa sıra kendiliğinden geçer. Yerel oyunda Ayarlar'dan kapatılabilir; eğitimde süre yoktur.

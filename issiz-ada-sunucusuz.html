@@ -4310,6 +4310,7 @@ body.aiming #hand .hand-card { transition: transform .25s; }
       <label>Müzik</label><input type="range" id="st-music" min="0" max="1" step="0.05" value="${v.music}">
       <label>Efektler</label><input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${v.sfx}">
       <label>Grafik</label><div class="seg" id="st-q">${[['dusuk', 'Düşük'], ['orta', 'Orta'], ['yuksek', 'Yüksek']].map(([k, n]) => `<button data-q="${k}" class="${s.quality === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <label>Oyun başında eğitim</label><div class="seg" id="st-tut"><button data-v="1" class="${!s.tutorialNever ? 'on' : ''}">Açık</button><button data-v="0" class="${s.tutorialNever ? 'on' : ''}">Kapalı</button></div>
       <label>Danışman</label><div class="seg" id="st-adv"><button data-v="1" class="${s.advisor !== false ? 'on' : ''}">Açık</button><button data-v="0" class="${s.advisor === false ? 'on' : ''}">Kapalı</button></div>
       <label>YZ hızı</label><div class="seg" id="st-ai">${[[1600, 'Yavaş'], [1000, 'Normal'], [450, 'Hızlı']].map(([k, n]) => `<button data-a="${k}" class="${s.aiSpeed === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       </div><hr style="border-color:#b09060">
@@ -4319,6 +4320,7 @@ body.aiming #hand .hand-card { transition: transform .25s; }
     $('#st-music').oninput = e => SND.setVolume('music', +e.target.value);
     $('#st-sfx').oninput = e => { SND.setVolume('sfx', +e.target.value); };
     $$('#st-q [data-q]').forEach(b => b.onclick = () => { s.quality = b.dataset.q; app.saveSettings(); $$('#st-q button').forEach(x => x.classList.toggle('on', x === b)); if (app.ui.board) app.ui.board.setQuality(s.quality); });
+    $$('#st-tut [data-v]').forEach(b => b.onclick = () => { s.tutorialNever = b.dataset.v !== '1'; app.saveSettings(); $$('#st-tut button').forEach(x => x.classList.toggle('on', x === b)); });
     $$('#st-adv [data-v]').forEach(b => b.onclick = () => { s.advisor = b.dataset.v === '1'; app.saveSettings(); $$('#st-adv button').forEach(x => x.classList.toggle('on', x === b)); if (app.ui.view) app.ui.renderAdvisor(); });
     $$('#st-ai [data-a]').forEach(b => b.onclick = () => { s.aiSpeed = +b.dataset.a; app.saveSettings(); $$('#st-ai button').forEach(x => x.classList.toggle('on', x === b)); if (app.ctrl && app.ctrl.aiDelay) app.ctrl.aiDelay = s.aiSpeed; });
     if ($('#st-qr')) $('#st-qr').onclick = () => { const blob = new Blob([QR.svg(location.origin + '/', { size: 1024 })], { type: 'image/svg+xml' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'issiz-ada-kutu-qr.svg'; a.click(); };
@@ -4403,7 +4405,8 @@ body.aiming #hand .hand-card { transition: transform .25s; }
 
   // ------------------------------------------------------------ UYGULAMALI EĞİTİM
   // İlk oyundan önce eğitim: oyuncu isterse “Eğitimi Geç” ile doğrudan seçtiği oyuna geçer
-  function firstTutorial(next) { if (app.settings.tutorialDone) return next(); startTutorial(next); }
+  // Her oyun başlangıcında önce eğitim gelir; oyuncu “Eğitimi Geç” ile atlar ya da “Bir daha gösterme” ile kapatır
+  function firstTutorial(next) { if (app.settings.tutorialNever) return next(); startTutorial(next); }
   app.finishTutorial = function (done) {
     app.settings.tutorialDone = true; app.saveSettings(); if (app.tutorial) app.tutorial.end(); app.tutorial = null;
     const next = app.afterTutorial; app.afterTutorial = null; app.toMenu(); if (next) setTimeout(next, 60);
@@ -4454,8 +4457,12 @@ body.aiming #hand .hand-card { transition: transform .25s; }
     $('.guide-portrait').onclick = () => $('#guide').classList.toggle('mini'); $('.guide-portrait').title = 'Anlatımı küçült / aç';
     // Telefonda oyuncu oyuna dokununca anlatım küçülür (yeni adımda yeniden açılır)
     if (!app._guideAuto) { app._guideAuto = true; document.addEventListener('pointerdown', ev => { if (!app.tutorial || !(innerHeight < 500 || innerWidth < 600)) return; if (ev.target.closest('#guide')) return; if (ev.target.closest('#board, #tray, #hud')) $('#guide').classList.add('mini'); }, true); }
-    $('#guide-skip').textContent = app.afterTutorial ? 'Eğitimi Geç, Oyuna Başla ›' : 'Eğitimi Geç';
+    const smallG = innerHeight < 500 || innerWidth < 600;
+    $('#guide-skip').textContent = app.afterTutorial ? (smallG ? 'Eğitimi Geç ›' : 'Eğitimi Geç, Oyuna Başla ›') : 'Eğitimi Geç';
     $('#guide-skip').onclick = () => app.finishTutorial(false);
+    let nv = $('#guide-never'); if (!nv) { nv = document.createElement('button'); nv.id = 'guide-never'; nv.className = 'mini-btn'; $('#guide-skip').before(nv); }
+    nv.textContent = 'Bir daha gösterme'; nv.classList.toggle('hidden', !app.afterTutorial);
+    nv.onclick = () => { app.settings.tutorialNever = true; app.saveSettings(); app.finishTutorial(false); };
     $('#guide-next').onclick = () => this.advance();
     this.show();
     this.timer = setInterval(() => this.place(), 200);

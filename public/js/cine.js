@@ -113,7 +113,7 @@
       const goal = stage < 3 ? R.STAGE_GOALS[stage] : null;
       const NAMES = { ev: 'Ev', yol: 'Yol', liman: 'İskele', tersane: 'Tersane', gemi: 'Gemi' };
       const goalsHtml = stage === 3
-        ? `<div class="cn-goals"><span class="cn-gl">Zafer için</span>${['ev', 'yol', 'liman', 'tersane', 'gemi'].map(k => `<div class="cn-gm"><img src="${MINI[k]}" alt=""><b>${R.WIN[k]}</b><i>${NAMES[k]}</i></div>`).join('')}<div class="cn-gm pts"><b>${R.WIN.puan}</b><i>Puan</i></div></div>`
+        ? `<div class="cn-goals"><span class="cn-gl">Zafer için</span>${['ev', 'yol', 'liman', 'tersane', 'gemi'].map(k => `<div class="cn-gm"><img src="${MINI[k]}" alt=""><b>${R.WIN[k]}</b><i>${NAMES[k]}</i></div>`).join('')}<div class="cn-gm pts"><b>${R.WIN.saldiri}</b><i>💥 Saldırı</i></div><div class="cn-gm pts"><b>${R.WIN.abluka}</b><i>⛓ Abluka</i></div><div class="cn-gm pts"><b>${R.WIN.puan}</b><i>Puan</i></div></div>`
         : `<div class="cn-goals"><span class="cn-gl">Bölüm hedefi</span>${Object.keys(goal).map(k => `<div class="cn-gm"><img src="${MINI[k]}" alt=""><b>${goal[k]}</b><i>${NAMES[k]}</i></div>`).join('')}</div>`;
       const rw = (rewards || []); const dur = 14000;
       const unlock = { 1: 'Ev ve yol kurarak adana yerleş.', 2: 'Açıldı: iskele, tersane, gemi üretimi ve deniz yolları.', 3: 'Açıldı: deniz savaşları, liman baskınları, abluka ve sabotaj.' }[stage];

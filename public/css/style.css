@@ -983,3 +983,4 @@ body.aiming #hand .hand-card { transition: transform .25s; }
 button, .plaque, .mini, .token-seal, .hand-pack, .hs-item, .opt, #bell, #deck { touch-action: manipulation; }
 .hand-pack:active, .token-seal:active, .plaque:active, .mini:active { transform: scale(.96); }
 .score-note.gain { border-color: #7fd06a; background: linear-gradient(#18361a, #0c200e); } .score-note.gain b { color: #9ff08a; }
+.turn-clock.paused .tc-fg { stroke: #9cc4e8; } .turn-clock.paused b { color: #cfe6ff; animation: none; }

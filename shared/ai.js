@@ -24,9 +24,10 @@
         if (enemies.length && !sh.shield) v -= enemies.length * (sh.hp === 1 ? 5 : 2);
         const canHit = p.stage >= 3 && R.bombardTargets(s, sh).length > 0;
         if (sh.mustRetreat && sh.blockading == null) v -= (sh.retreatTurn < s.turn.n ? 25 : canHit ? 0 : 4);
-        if (canHit) v += 6;
+        if (canHit && c.saldiri < R.WIN.saldiri) v += 6;
         if (sh.blockading != null) v += 6;
-        if (p.stage >= 3) { const rs = s.structures.filter(x => x.owner !== pi && !x.damaged); if (rs.length) { const d = Math.min(...rs.map(x => R.hexDist(x.cell, sh.cell))); v += Math.max(0, 40 - d * 4); } }
+        if (p.stage >= 3 && c.abluka < R.WIN.abluka && !sh.noBlockade) { const ports = s.structures.filter(x => x.owner !== pi && x.type === 'liman'); if (ports.length) { const d = Math.min(...ports.map(x => R.hexDist(x.cell, sh.cell))); v += Math.max(0, 36 - d * 6); if (R.blockadeTargets(s, sh).length) v += 8; } }
+        if (p.stage >= 3 && c.saldiri < R.WIN.saldiri) { const rs = s.structures.filter(x => x.owner !== pi && !x.damaged); if (rs.length) { const d = Math.min(...rs.map(x => R.hexDist(x.cell, sh.cell))); v += Math.max(0, 40 - d * 4); } }
         if (p.stage >= 3) { const near = s.ships.filter(o => o.owner !== pi && o.cell != null); if (near.length) { const d = Math.min(...near.map(o => R.hexDist(o.cell, sh.cell))); v += Math.max(0, 6 - d) * 0.8; } }
       } else if (sh.inPort != null) v -= 1;
     });
@@ -59,7 +60,7 @@
       case 's1_yapi_sabotaji': s.structures.filter(x => x.owner !== pi && !x.damaged && ['ev', 'yol'].includes(x.type)).slice(0, 6).forEach(x => out.push({ struct: x.id })); break;
       case 's2_yapi_sabotaji': case 's3_yapi_sabotaji': s.structures.filter(x => x.owner !== pi && !x.damaged).sort((a, b) => R.POINTS[b.type] - R.POINTS[a.type]).slice(0, 6).forEach(x => out.push({ struct: x.id })); break;
       case 's1_yol_genisletme': { const c1 = bestCells(s, pi, 'yol', null, 4); for (const a of c1) { const b = R.neighbors(a).find(n => R.buildableCells(s, pi, 'yol', [{ type: 'yol', cell: a }]).includes(n)); if (b != null) { out.push({ builds: [{ type: 'yol', cell: a }, { type: 'yol', cell: b }] }); break; } } break; }
-      case 's1_acil_onarim': case 's2_acil_onarim': case 's3_acil_onarim': R.playerStructs(s, pi).filter(x => x.damaged && (key !== 's1_acil_onarim' || ['ev', 'yol'].includes(x.type))).forEach(x => out.push({ struct: x.id })); break;
+      case 's1_acil_onarim': case 's2_acil_onarim': case 's3_acil_onarim': R.playerStructs(s, pi).filter(x => x.damaged).forEach(x => out.push({ struct: x.id })); break;
       case 's1_cifte_insaat': { const b = two(['ev', 'yol']); if (b) out.push({ builds: b }); break; }
       case 's1_hizli_insaat': ['ev', 'yol'].forEach(k => { const c = bestCells(s, pi, k, null, 1)[0]; if (c != null) out.push({ kind: k, cell: c }); }); break;
       case 's2_hizli_insaat': ['liman', 'tersane'].forEach(k => { const c = bestCells(s, pi, k, null, 1)[0]; if (c != null) out.push({ kind: k, cell: c }); }); break;
@@ -128,8 +129,9 @@
       if (a.type === 'card') v -= free ? 0.3 : 1.5;
       if (a.card === 's3_deniz_kesfi') v += 3;
       // Saldırgan kaptan: rakibe zarar veren hamleler öne çıkar (oyun daha çekişmeli)
-      if (a.type === 'bombard' || a.type === 'attack' || (a.type === 'card' && R.CARDS[a.card].cat === 'saldiri')) v += AGGRO;
-      if ((a.type === 'blockade' && !s.ships.some(x => x.id === a.ship && x.blockading != null)) || a.card === 's3_deniz_ablukasi') v += 8; // abluka kaptanların sık başvurduğu bir taktik
+      const cs = R.counts(s, pi, true), needAtk = cs.saldiri < R.WIN.saldiri, needBlk = cs.abluka < R.WIN.abluka;
+      if (a.type === 'bombard' || a.type === 'attack' || (a.type === 'card' && R.CARDS[a.card].cat === 'saldiri' && a.card !== 's3_deniz_ablukasi')) v += needAtk ? AGGRO : AGGRO * 0.35;
+      if ((a.type === 'blockade' && !s.ships.some(x => x.id === a.ship && x.blockading != null)) || a.card === 's3_deniz_ablukasi') v += needBlk ? 14 : 2; // abluka kaptanların sık başvurduğu bir taktik
       if (opts && opts.noise) v += (Math.random() - 0.5) * opts.noise;
       if (v > bv) { bv = v; best = a; }
     }

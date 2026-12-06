@@ -23,7 +23,7 @@
   function needBase(v) { return v.turn.actions <= 0 ? (v.turn.lostAction && !v.turn.usedAny ? 'Başarısız saldırı cezası: bu tur temel hamle yok.' : 'Temel hamle hakkın kalmadı.') : null; }
   function isl(v, me) { return R.ISLANDS[v.players[me].island].name; }
   function goalLeft(v, me) {
-    return R.goalsFor(v, me).filter(g => g.have < g.need).map(g => g.k === 'puan' ? (g.need - g.have) + ' puan' : (g.need - g.have) + ' ' + TN[g.k].toLocaleLowerCase('tr'));
+    return R.goalsFor(v, me).filter(g => g.have < g.need).map(g => g.k === 'puan' ? (g.need - g.have) + ' puan' : g.k === 'saldiri' ? (g.need - g.have) + ' başarılı saldırı' : g.k === 'abluka' ? (g.need - g.have) + ' abluka' : (g.need - g.have) + ' ' + TN[g.k].toLocaleLowerCase('tr'));
   }
   function goalAfter(v, me, kind) {
     const g = R.goalsFor(v, me).find(x => x.k === kind); if (!g) return '';
@@ -117,7 +117,7 @@
     const gl = goalLeft(v, me);
     const goalTxt = p.stage < 3
       ? (gl.length ? `${p.stage + 1}. bölüme geçmek için: <b>${gl.join(', ')}</b> daha. Geçince +${P.asama} puan ve bir Ödül kartı alırsın; ${UNLOCK[p.stage]}.` : 'Bölüm hedefin tamam!')
-      : (gl.length ? `Kazanmak için: <b>${gl.join(', ')}</b> daha. (3 ev, 3 yol, 1 iskele, 1 tersane, 3 gemi ve ${R.WIN.puan} puan)` : 'Zafer koşullarının hepsi tamam!');
+      : (gl.length ? `Kazanmak için: <b>${gl.join(', ')}</b> daha. (3 ev, 3 yol, 1 iskele, 1 tersane, 3 gemi, ${R.WIN.saldiri} saldırı, ${R.WIN.abluka} abluka ve ${R.WIN.puan} puan)` : 'Zafer koşullarının hepsi tamam!');
     if (t.p !== me) {
       const cur = v.players[t.p];
       const def = p.hand.some(k => R.CARDS[k].reactive);

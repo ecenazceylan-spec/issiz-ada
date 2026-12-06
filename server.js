@@ -41,7 +41,7 @@ function save() {
     try {
       fs.mkdirSync(DATA_DIR, { recursive: true });
       const tmp = DATA_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify(Array.from(rooms.values()), (k, v) => (k === 'aiTimer' || k === 'reactTimer' || k === 'turnTimer' || k === 'turnDeadline' || k === 'turnVer') ? undefined : v));
+      fs.writeFileSync(tmp, JSON.stringify(Array.from(rooms.values()), (k, v) => (k === 'aiTimer' || k === 'reactTimer' || k === 'turnTimer' || k === 'turnDeadline' || k === 'turnVer' || k === 'holdCap' || k === 'holdStart' || k === 'holdLeft' || k === 'holdUsed' || k === 'holdVer') ? undefined : v));
       fs.renameSync(tmp, DATA_FILE);
     } catch (e) { console.error('Kayıt hatası', e.message); }
   }, 400);
@@ -78,6 +78,7 @@ function gameView(room, me) {
   const v = R.viewFor(room.state, me);
   v.kind = 'game'; v.code = room.code;
   v.turnLeft = room.turnDeadline && room.state.winner == null && !room.state.reaction ? Math.max(0, room.turnDeadline - Date.now()) : null;
+  v.turnPaused = room.holdStart ? Math.max(0, room.holdLeft || 0) : null;
   v.conn = room.slots.map(s => s.isAI ? 'ai' : (s.connected ? 'on' : (s.aiActive ? 'ai-yedek' : 'off')));
   return v;
 }
@@ -90,6 +91,13 @@ function push(room) {
 function touch(room) { room.updatedAt = Date.now(); save(); }
 
 // ------------------------------------------------------------ YZ sırası
+function resumeClock(room) {
+  if (!room.holdStart) return; clearTimeout(room.holdCap); room.holdUsed += Date.now() - room.holdStart; room.holdStart = null;
+  const st = room.state; if (!st || st.winner != null || st.reaction) return;
+  const left = Math.max(3000, room.holdLeft || 0), ver = st.version; room.turnDeadline = Date.now() + left; room.turnVer = ver;
+  clearTimeout(room.turnTimer); room.turnTimer = setTimeout(() => { const cur = room.state; if (!cur || cur.version !== ver || cur.winner != null || cur.reaction || room.status !== 'playing') return; const r = R.apply(cur, cur.turn.p, { type: 'timeout' }); if (r.ok) afterChange(room); }, left + 600);
+  push(room);
+}
 function scheduleAI(room) {
   if (room.status !== 'playing' || room.aiTimer) return;
   const st = room.state; if (st.winner != null) return;
@@ -100,7 +108,8 @@ function scheduleAI(room) {
   if (!aiTurn) {
     // Hamle süresi: insan kaptanın her hamlesi için 30 sn; süre dolarsa sıra geçer
     if (st.reaction) { clearTimeout(room.turnTimer); room.turnDeadline = null; room.turnVer = null; return; }
-    if (room.turnVer === st.version) return;
+    if (room.turnVer === st.version || room.holdStart && room.holdVer === st.turn.n && room.turnVer === st.version) return;
+    if (room.holdStart) { clearTimeout(room.holdCap); room.holdStart = null; }
     clearTimeout(room.turnTimer); room.turnVer = st.version; room.turnDeadline = Date.now() + R.TURN_SECONDS * 1000;
     const ver = st.version;
     room.turnTimer = setTimeout(() => { const cur = room.state; if (!cur || cur.version !== ver || cur.winner != null || cur.reaction || room.status !== 'playing') return; const r = R.apply(cur, cur.turn.p, { type: 'timeout' }); if (r.ok) afterChange(room); }, R.TURN_SECONDS * 1000 + 600);
@@ -232,6 +241,14 @@ async function api(req, res, url) {
     // Aynı işlemin iki kez gönderilmesine karşı koruma (çift yapı/çift puan oluşmaz)
     if (b.id && me.lastActionId === b.id) return send(res, 200, me.lastResult || { ok: true, duplicate: true });
     if (b.expect != null && b.expect !== room.state.version) return send(res, 409, { error: 'Oyun durumu değişti, ekran yenileniyor.', version: room.state.version });
+    // Hamle saatini duraklat/sürdür: sıradaki kaptanın ekranında uyarı/kart penceresi açıkken süre işlemez (turda en fazla 90 sn)
+    if (b.action && b.action.type === 'clockHold') {
+      const st = room.state; if (st.turn.p !== slot || st.reaction || st.winner != null) return send(res, 200, { ok: true });
+      if (room.holdVer !== st.turn.n) { room.holdVer = st.turn.n; room.holdUsed = 0; }
+      if (b.action.on && !room.holdStart && room.turnDeadline && room.holdUsed < 90000) { room.holdStart = Date.now(); room.holdLeft = Math.max(0, room.turnDeadline - Date.now()); clearTimeout(room.turnTimer); room.turnDeadline = null; room.holdCap = setTimeout(() => resumeClock(room), 90000 - room.holdUsed); push(room); }
+      else if (!b.action.on && room.holdStart) { resumeClock(room); }
+      return send(res, 200, { ok: true });
+    }
     const r = R.apply(room.state, slot, b.action || {});
     const out = r.ok ? { ok: true, version: room.state.version } : { ok: false, error: r.error };
     me.lastActionId = b.id; me.lastResult = out; me.lastSeen = Date.now();

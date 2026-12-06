@@ -247,6 +247,8 @@ function stage3(seed) {
   s.structures.push({ id: 2, owner: 0, type: 'tersane', cell: R.neighbors(port).find(c => L.includes(c)), damaged: false, pending: false, shield: 0 });
   const free = L.filter(c => !R.structAt(s, c)); ['ev', 'ev', 'ev', 'yol', 'yol'].forEach((k, i) => s.structures.push({ id: 10 + i, owner: 0, type: k, cell: free[i], damaged: false, pending: false, shield: 0 }));
   for (let i = 0; i < 3; i++) s.ships.push({ id: 50 + i, owner: 0, hp: 2, cell: null, inPort: 1, shield: 0, frozen: 0, slow: 0, safe: 0, mustRetreat: false, retreatTurn: 0, blockading: null });
+  { const w = R.clone(s); ok(R.apply(w, 0, { type: 'build', kind: 'yol', cell: free[6] }).ok && w.winner == null, 'saldırı ve abluka şartı olmadan kazanılmaz'); }
+  p.stats.basariliSaldiri = R.WIN.saldiri; p.stats.abluka = R.WIN.abluka;
   ok(R.apply(s, 0, { type: 'build', kind: 'yol', cell: free[6] }).ok && s.winner === 0, 'kazanma koşulu');
   const s2 = game(2, 45); s2.players[0].score = 80; R.apply(s2, 0, { type: 'build', kind: 'ev', cell: L[0] }); ok(s2.winner == null, 'yalnızca puan yetmez');
 }
@@ -280,6 +282,17 @@ for (const n of [2, 3, 4]) for (let seed = 1; seed <= 12; seed++) {
   R.apply(s, 0, { type: 'endTurn' }); ok(s.ships[0].blockading == null && s.ships[0].mustRetreat, 'süre dolunca abluka kalkar, gemi geri çekilmeli');
   R.apply(s, 1, { type: 'endTurn' }); ok(!R.apply(R.clone(s), 0, { type: 'blockade', ship: 951, port: 950 }).ok, 'süresi dolan gemi aynı yerde yeniden abluka kuramaz');
   R.apply(s, 0, { type: 'endTurn' }); ok(!s.ships.some(x => x.id === 951), 'süresinde geri dönmeyen gemi batar');
+}
+// --- 3. aşamadan önce gemi hareketi yok, onarılmayan yapı yıkılır, Acil Onarım iskeleyi onarır
+{
+  const s = game(2, 91); const me = P(s, 0); me.stage = 2;
+  const pc = R.buildableCells(s, 0, 'liman')[0]; s.structures.push({ id: 960, owner: 0, type: 'liman', cell: pc, damaged: false, pending: false, shield: 0 });
+  s.ships.push({ id: 961, owner: 0, hp: 2, cell: null, inPort: 960, shield: 0, frozen: 0, slow: 0, safe: 0, mustRetreat: false, retreatTurn: 0, blockading: null });
+  ok(!R.apply(R.clone(s), 0, { type: 'launch', ship: 961, cell: R.launchCells(s, s.ships[0])[0] }).ok, '2. aşamada gemi denize açılamaz');
+  const st = s.structures.find(x => x.id === 960); st.damaged = true; st.repairLeft = R.REPAIR_TURNS;
+  { const w = R.clone(s); w.players[0].hand = ['s1_acil_onarim']; w.turn.drawn = true; ok(R.apply(w, 0, { type: 'card', card: 's1_acil_onarim', params: { struct: 960 } }).ok && !w.structures.find(x => x.id === 960).damaged, 'Acil Onarım iskeleyi de onarır'); }
+  R.apply(s, 0, { type: 'endTurn' }); R.apply(s, 1, { type: 'endTurn' }); ok(s.structures.some(x => x.id === 960), '1 tur sonra hasarlı yapı duruyor');
+  R.apply(s, 0, { type: 'endTurn' }); ok(!s.structures.some(x => x.id === 960), 'onarılmayan hasarlı yapı ' + R.REPAIR_TURNS + ' tur sonra yıkılır');
 }
 console.log(`\nGEÇEN: ${pass}  KALAN: ${fail}`);
 if (fail) { console.log('Başarısız:\n - ' + failures.join('\n - ')); process.exit(1); }

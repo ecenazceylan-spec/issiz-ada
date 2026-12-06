@@ -93,6 +93,7 @@
         if (own && !e.slow) setTimeout(() => this.blockInfo('freeze'), 1600); }
       if (e.type === 'blockade') { const pt = structOf(e.port); if (pt && pt.owner === this.me) setTimeout(() => this.blockInfo('port'), 1600); }
       if (e.type === 'sabotage' || e.type === 'destroy') cells.push(e.cell);
+      if (e.type === 'sabotage' && e.p === this.me) { const stx = v.structures.find(x => x.id === e.struct); if (stx) setTimeout(() => this.app.modal('🔧 ' + TYPE_NAME[stx.type] + ' yapın hasar aldı', `<p>Hasarlı yapı puan vermez ve zafer koşuluna sayılmaz.</p><p><b>${R.REPAIR_TURNS} tur içinde onarmazsan yapı yıkılır</b> (yapının üstünde kalan süre yazar).</p><h3>Nasıl onarılır?</h3><ul><li>Elinde <b>Acil Onarım</b> kartı varsa: Kartların → Acil Onarım → Kullan, sonra hasarlı yapına dokun.</li><li>Kartın yoksa desteden kart çekmeyi dene; yapı yıkılırsa yeniden inşa edebilirsin.</li></ul>`), 1900); }
       if (e.type === 'move' && e.p !== this.me && e.path) e.path.forEach(c => c != null && cells.push(c));
       if (e.type === 'hit') { const sh = v.ships.find(x => x.id === e.ship); line = (line || '') + (e.hp > 0 ? '  İsabet: ' + e.hp + ' can kaldı.' : ''); if (sh && sh.cell != null) cells.push(sh.cell);
         if (sh && sh.owner === this.me && e.hp === 1) setTimeout(() => this.sinkWarn('hp', sh), 1800); }
@@ -121,7 +122,8 @@
   // Gemi batmadan önce uyarı
   GameUI.prototype.sinkWarn = function (kind, sh) {
     if (kind === 'hp') this.app.modal('⚠ Gemin batmak üzere!', `<p>Geminin <b>1 canı kaldı</b> (üstündeki çubuk kırmızı). <b>Bir isabet daha alırsa batar</b>: ${R.POINTS.kayip} puan kaybedersin, batıran +${R.POINTS.batirma} kazanır.</p><h3>Ne yapabilirsin?</h3><ul><li>Gemini düşman gemilerinden <b>uzaklaştır</b>: saldırı yalnızca yan yana gemiler arasında olur.</li><li><b>Filo Koruması</b> kartın varsa gemini koru.</li><li>Elinde <b>Güçlü Savunma</b> varsa saldırıda “Savun” de.</li><li>Ya da önce sen ateş et: düşman gemisini batırırsan tehlike geçer.</li></ul>`);
-    else this.app.modal('⚠ Gemin bu tur batabilir!', `<p>Gemin <b>rakip adanın kıyı sularında</b> (yanında ⟲ işareti var). <b>Bu turun sonunda hâlâ oradaysa oyundan çıkarılır</b> (${R.POINTS.kayip} puan).</p><h3>Kurtarmak için</h3><ul><li>Gemine dokun, mavi ışıklı ve kıyıdan uzak bir alana götür.</li><li>Ya da oradan bir <b>saldırı</b> yap (kıyıdaki yapıya ateş): saldıran gemi bir tur daha kalabilir.</li><li>Rakip iskelenin yanındaysan <b>abluka</b> kur: abluka süresince (${R.BLOCKADE_TURNS} tur) gemi bu kuraldan muaftır; süre bitince yine geri çekilmesi gerekir.</li></ul>`);
+    else this.app.modal('⚠ Gemin bu tur batabilir!', `<p>Gemin <b>rakip adanın kıyı sularında</b> (yanında ⟲ işareti var). <b>Bu turun sonunda hâlâ oradaysa oyundan çıkarılır</b> (${R.POINTS.kayip} puan).</p><h3>Kurtarmak için</h3><ul><li>Aşağıdaki <b>Geri çek</b> düğmesine bas ya da gemine dokunup mavi ışıklı, kıyıdan uzak bir alana götür.</li><li>Ya da oradan bir <b>saldırı</b> yap (kıyıdaki yapıya ateş): saldıran gemi bir tur daha kalabilir.</li><li>Rakip iskelenin yanındaysan (ve bu gemi daha önce abluka yapmadıysa) <b>abluka</b> kur: abluka süresince (${R.BLOCKADE_TURNS} tur) gemi bu kuraldan muaftır; süre bitince yine geri çekilmesi gerekir.</li></ul><div class="row" style="justify-content:center"><button class="plaque" id="sw-retreat"><span>⟲ Geri çek</span></button></div>`);
+    if (kind !== 'hp' && $('#sw-retreat')) $('#sw-retreat').onclick = () => { this.app.closeModal(); const cur = this.view.ships.find(x => x.id === sh.id); if (cur) this.retreatShip(cur); };
   };
   GameUI.prototype.battleBanner = function (text) {
     let b = $('#battle-banner'); if (!b) { b = el('div', 'battle-banner'); b.id = 'battle-banner'; document.body.appendChild(b); }
@@ -201,7 +203,7 @@
     const v = this.view, p = v.players[this.me], g = R.goalsFor(v, this.me);
     const box = $('#goals'); const prevHtml = box.dataset.k;
     const key = JSON.stringify(g) + p.stage; if (prevHtml === key) return; box.dataset.k = key;
-    box.innerHTML = `<h5>${p.stage < 3 ? p.stage + '. Aşama Hedefi' : 'Zafer Koşulu'}</h5>` + g.map(x => `<div class="goal ${x.have >= x.need ? 'done' : ''}" data-k="${x.k}">${x.k === 'puan' ? '<span class="pts">★</span>' : `<img src="${MINI[x.k]}" alt="">`}<span class="num">${x.k === 'puan' ? x.have + '/' + x.need : x.have + '/' + x.need}</span></div>`).join('');
+    box.innerHTML = `<h5>${p.stage < 3 ? p.stage + '. Aşama Hedefi' : 'Zafer Koşulu'}</h5>` + g.map(x => `<div class="goal ${x.have >= x.need ? 'done' : ''}" data-k="${x.k}">${x.k === 'puan' ? '<span class="pts">★</span>' : x.k === 'saldiri' ? '<span class="pts" title="Başarılı saldırı">💥</span>' : x.k === 'abluka' ? '<span class="pts" title="Abluka">⛓</span>' : `<img src="${MINI[x.k]}" alt="">`}<span class="num">${x.k === 'puan' ? x.have + '/' + x.need : x.have + '/' + x.need}</span></div>`).join('');
   };
   GameUI.prototype.flashGoal = function (k) { const g = document.querySelector('.goal[data-k="' + k + '"]'); if (g) { g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash'); } };
   GameUI.prototype.lockReason = function (type) {
@@ -292,8 +294,13 @@
   GameUI.prototype.renderClock = function () {
     const v = this.view; let c = $('#turn-clock');
     if (!c) { c = el('div', 'turn-clock hidden'); c.id = 'turn-clock'; c.innerHTML = '<svg viewBox="0 0 36 36"><circle class="tc-bg" cx="18" cy="18" r="15.5"/><circle class="tc-fg" cx="18" cy="18" r="15.5"/></svg><b></b><small></small>'; $('#hud').appendChild(c); }
-    if (v !== this.clockView) { this.clockView = v; this.clockEnd = v.turnLeft == null || v.winner != null ? null : Date.now() + v.turnLeft; this.lastTickSec = null; }
+    if (v !== this.clockView) { this.clockView = v; this.clockEnd = v.turnLeft == null || v.winner != null ? null : Date.now() + v.turnLeft; this.clockPaused = v.turnPaused != null && v.winner == null ? v.turnPaused : null; this.lastTickSec = null; }
     const tick = () => {
+      // Sırası gelen kaptanın ekranında pencere (uyarı, kart, soru) açıkken saat durur
+      const hold = !!(this.view && this.myTurn() && (!$('#modal').classList.contains('hidden') || document.querySelector('.reveal.stay') || document.querySelector('.cine:not(.hidden)')));
+      if (hold !== this.clockHeld && this.ctrl && this.ctrl.holdClock && (this.clockEnd != null || this.clockPaused != null)) { this.clockHeld = hold; this.ctrl.holdClock(hold); }
+      if (this.clockPaused != null && this.view) { const sec = Math.ceil(this.clockPaused / 1000); c.classList.remove('hidden', 'warn'); c.classList.add('paused'); c.querySelector('b').textContent = sec; c.querySelector('small').textContent = 'durdu'; return; }
+      c.classList.remove('paused');
       if (!this.view || this.clockEnd == null) { c.classList.add('hidden'); return; }
       const left = Math.max(0, this.clockEnd - Date.now()), sec = Math.ceil(left / 1000), mine = this.myTurn();
       c.classList.remove('hidden'); c.classList.toggle('warn', sec <= 10); c.classList.toggle('theirs', !mine);
@@ -301,7 +308,7 @@
       c.querySelector('.tc-fg').style.strokeDashoffset = (97.4 * (1 - left / (R.TURN_SECONDS * 1000))).toFixed(1);
       if (mine && sec <= 5 && sec > 0 && this.lastTickSec !== sec) { this.lastTickSec = sec; try { SND.play('click'); } catch (e) { } }
     };
-    tick(); if (!this.clockInt) this.clockInt = setInterval(() => { if (this.view && this.clockEnd != null) tick(); else { const cc = $('#turn-clock'); if (cc) cc.classList.add('hidden'); } }, 250);
+    tick(); if (!this.clockInt) this.clockInt = setInterval(() => { if (this.view && (this.clockEnd != null || this.clockPaused != null)) tick(); else { const cc = $('#turn-clock'); if (cc) cc.classList.add('hidden'); } }, 250);
   };
   GameUI.prototype.renderBell = function () {
     this.renderClock();
@@ -524,7 +531,7 @@
   };
   GameUI.prototype.structInfo = function (st, cx, cy) {
     const v = this.view, o = v.players[st.owner], nm = { ev: 'Ev', yol: 'Yol', liman: 'Liman', tersane: 'Tersane' }[st.type];
-    let h = `<h4>${nm} · ${esc(o.name)}</h4>Puan değeri: +${R.POINTS[st.type]}${st.damaged ? '<br><b style="color:#9b2a1f">Hasarlı:</b> puanı ve görev sayımı askıda; Acil Onarım ile onarılır.' : ''}${st.pending ? '<br><b>İnşaat Sabotajı:</b> puanı sahibinin sonraki turunda aktif olur.' : ''}${st.shield ? '<br>Kıyı Savunması: bir sonraki sabotaja karşı korunuyor.' : ''}`;
+    let h = `<h4>${nm} · ${esc(o.name)}</h4>Puan değeri: +${R.POINTS[st.type]}${st.damaged ? '<br><b style="color:#9b2a1f">Hasarlı:</b> puanı ve görev sayımı askıda. <b>Acil Onarım</b> kartıyla onar; ' + (st.repairLeft || R.REPAIR_TURNS) + ' tur içinde onarılmazsa yıkılır.' : ''}${st.pending ? '<br><b>İnşaat Sabotajı:</b> puanı sahibinin sonraki turunda aktif olur.' : ''}${st.shield ? '<br>Kıyı Savunması: bir sonraki sabotaja karşı korunuyor.' : ''}`;
     if (st.type === 'liman') {
       const waiting = v.ships.filter(s => s.inPort === st.id).length, yard = R.playerStructs(v, st.owner, 'tersane', true).length;
       const bl = R.portBlockaded(v, st);
@@ -535,7 +542,7 @@
 
   // ------------------------------------------------------------------ kipler (çok adımlı işlemler)
   GameUI.prototype.setMode = function (m) {
-    this.mode = m; this.closeRadial(); $('#modebar').classList.remove('hidden'); document.body.classList.toggle('aiming', !!m); $('#mode-text').textContent = m.text; $('#mode-ok').classList.toggle('hidden', !m.ok);
+    this.mode = m; this.closeRadial(); $('#modebar').classList.remove('hidden'); document.body.classList.toggle('aiming', !!m); $('#mode-text').textContent = m.text; $('#mode-ok').classList.toggle('hidden', !m.ok); $('#mode-ok').textContent = m.okText || 'Tamam';
     this.board.hl = m.hl || {}; this.board.highlightShip = m.hs || null; this.board.pending = m.placed ? m.placed.map(b => ({ type: b.type, cell: b.cell, color: this.myColor() })) : [];
     this.renderInventory(); this.renderHand();
   };
@@ -574,8 +581,20 @@
     this.setMode(m); this.board.selShip = sh.id;
   };
   // Gemiye tek dokunuş: gidebileceği yerler mavi, saldırabileceği hedefler kırmızı ışıklanır; dokunduğun yere göre işlem yapılır
+  // Gemiyi rakip kıyısından en güvenli (kendi adana en yakın) alana geri çek
+  GameUI.prototype.retreatCell = function (sh) {
+    const v = this.view, home = R.MAP.zone[v.players[this.me].island] || [];
+    const cells = Object.keys(R.reachable(v, sh, R.moveRange(v, sh, R.MOVE_RANGE))).map(Number).filter(c => R.rivalZoneOwner(v, c, this.me) < 0);
+    if (!cells.length) return null; const d = c => home.length ? Math.min(...home.map(h => R.hexDist(h, c))) : 0; return cells.sort((a, b) => d(a) - d(b))[0];
+  };
+  GameUI.prototype.retreatShip = function (sh) {
+    if (!this.baseFree()) return this.toast('Bu tur ana hamleni kullandın; gemiyi geri çekmek de ana hamle ister.', 'err');
+    const c = this.retreatCell(sh); if (c == null) return this.toast('Gemin şu an kıyıdan çıkabileceği bir alana ulaşamıyor (yol kapalı ya da gemi kilitli).', 'err');
+    this.clearMode(); this.send({ type: 'move', ship: sh.id, cell: c }).then(r => { if (r.ok) this.toast('⟲ Gemin rakip kıyısından geri çekildi; artık güvende.'); });
+  };
   GameUI.prototype.shipCommand = function (sh, cx, cy) {
     const v = this.view, p = v.players[this.me];
+    if (p.stage < 3) { this.toast('Gemiler 3. aşamada denize açılır ve hareket eder. Şimdilik iskelende bekliyor.', 'err'); return this.shipInfo(sh, cx, cy); }
     if (sh.cell == null) {
       const port = v.structures.find(s => s.id === sh.inPort);
       const why = !this.baseFree() ? 'Bu tur ana hamleni kullandın. Gemiyi bir sonraki turunda denize açabilirsin.' : R.shipMoveBlock(v, sh) ? 'Gemin bu tur hareket edemez (Fırtına ya da abluka).' : !R.portUsable(v, port) ? 'İskele hasarlı ya da abluka altında: gemi denize açılamaz.' : !R.launchCells(v, sh).length ? 'İskelenin önündeki deniz dolu.' : null;
@@ -595,7 +614,8 @@
     if (!Object.keys(hl).length && !atk) { this.toast(blk ? 'Gemin bu tur hareket edemez.' : 'Gemin şu an hiçbir yere gidemiyor.', 'err'); return this.shipInfo(sh, cx, cy); }
     const text = (blk ? 'Gemi hareket edemez. ' : 'Mavi: git (en fazla ' + R.moveRange(v, sh, R.MOVE_RANGE) + ' birim). ') + (p.stage >= 3 ? (atk ? 'Kırmızı: saldır.' : 'Rakip gemiye ya da kıyıdaki yapıya yanaşınca saldırabilirsin.') : 'Saldırı 3. aşamada açılır.');
     const done = r => { if (r.ok) this.clearMode(); };
-    this.setMode({ kind: 'ship', ship: sh.id, text, hl, hs, tap: (cell, ship) => {
+    const risky = sh.mustRetreat && sh.blockading == null && R.rivalZoneOwner(v, sh.cell, this.me) >= 0 && this.retreatCell(sh) != null;
+    this.setMode({ kind: 'ship', ship: sh.id, text: (risky ? '⟲ Gemin rakip kıyısında. ' : '') + text, hl, hs, ok: risky, okText: '⟲ Geri çek', okFn: () => this.retreatShip(sh), tap: (cell, ship) => {
       if (ship && hs[ship.id]) return this.send({ type: 'attack', ship: sh.id, target: ship.id }).then(done);
       if (ship && ship.id === sh.id) { this.clearMode(); return this.shipInfo(sh, cx, cy); }
       const a = act[cell]; if (!a) return this.toast('Mavi ya da kırmızı ışıklı bir alana dokun. Vazgeçmek için “İptal”.', 'err');
@@ -795,7 +815,7 @@
     else if (k === 's1_insaat_destegi' || k === 's1_asama_odulu' || k === 's3_hizli_gemi_uretimi' || k === 's3_cifte_uretim' || k === 's3_deniz_kesfi') { own.forEach(c => cells[c] = 'ok'); resolve = cell => cells[cell] ? { params: {} } : null; }
     else if (k === 's1_yol_engeli') { markRivals(); resolve = cell => { const o = rivalAt(cell); return o ? { params: { target: o.idx } } : null; }; }
     else if (k === 's2_insaat_gecikmesi') { markRivals(); resolve = cell => { const o = rivalAt(cell); return o ? { mode: () => this.pickType(k, o) } : null; }; }
-    else if (/acil_onarim/.test(k)) { R.playerStructs(v, me).filter(s => s.damaged && (k !== 's1_acil_onarim' || ['ev', 'yol'].includes(s.type))).forEach(s => cells[s.cell] = 'ok'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
+    else if (/acil_onarim/.test(k)) { R.playerStructs(v, me).filter(s => s.damaged).forEach(s => cells[s.cell] = 'ok'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
     else if (/yapi_sabotaji/.test(k)) { v.structures.filter(s => s.owner !== me && !s.damaged && (k !== 's1_yapi_sabotaji' || ['ev', 'yol'].includes(s.type))).forEach(s => cells[s.cell] = 'target'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
     else if (k === 's2_kiyi_savunmasi') { R.playerStructs(v, me).filter(s => s.type === 'liman' || s.type === 'tersane').forEach(s => cells[s.cell] = 'ok'); resolve = cell => cells[cell] ? { params: { struct: R.structAt(v, cell).id } } : null; }
     else if (k === 's2_gemi_uretim_destegi') { const pt = R.productionPort(v, me); if (pt) R.neighbors(pt.cell).filter(n => R.isSea(n) && !R.shipAt(v, n)).forEach(c => cells[c] = 'move'); resolve = cell => cells[cell] ? { params: { cell } } : null; }

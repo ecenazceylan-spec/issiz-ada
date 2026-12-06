@@ -17,7 +17,7 @@
     this.hotseat = this.humans.length > 1;
     this.save();
   }
-  LocalGame.prototype.view = function () { const v = R.viewFor(this.state, this.me); v.kind = 'game'; v.turnLeft = this.deadline && this.state.winner == null ? Math.max(0, this.deadline - Date.now()) : null; v.conn = this.state.players.map(p => p.isAI ? 'ai' : 'on'); return v; };
+  LocalGame.prototype.view = function () { const v = R.viewFor(this.state, this.me); v.kind = 'game'; v.turnLeft = this.deadline && this.state.winner == null ? Math.max(0, this.deadline - Date.now()) : null; v.turnPaused = this.held ? this.held : null; v.conn = this.state.players.map(p => p.isAI ? 'ai' : 'on'); return v; };
   LocalGame.prototype.onView = function (cb) { this.listeners.push(cb); this.armTimer(); cb(this.view(), [], false); this.kickAI(); };
   LocalGame.prototype.emit = function (events) {
     const prevMe = this.me;
@@ -49,8 +49,13 @@
     const st = this.state; const ms = R.TURN_SECONDS * 1000;
     if (this.noTimer || this.destroyed || st.winner != null || st.reaction || st.players[st.turn.p].isAI) { clearTimeout(this.turnTimer); this.deadline = null; this.timerVer = null; return; }
     if (this.timerVer === st.version) return;
-    clearTimeout(this.turnTimer); this.timerVer = st.version; this.deadline = Date.now() + ms; const ver = st.version;
+    this.held = false; clearTimeout(this.turnTimer); this.timerVer = st.version; this.deadline = Date.now() + ms; const ver = st.version;
     this.turnTimer = setTimeout(() => { if (this.destroyed || st !== this.state || st.version !== ver || st.winner != null || st.reaction) return; const r = R.apply(st, st.turn.p, { type: 'timeout' }); if (r.ok) { this.save(); this.emit(r.events); this.kickAI(); } }, ms + 400);
+  };
+  LocalGame.prototype.holdClock = function (on) {
+    if (on && this.deadline && !this.held) { this.held = Math.max(0, this.deadline - Date.now()); clearTimeout(this.turnTimer); this.deadline = null; this.emit([]); }
+    else if (!on && this.held != null && this.held !== false) { const left = Math.max(3000, this.held), st = this.state, ver = st.version; this.held = false; this.deadline = Date.now() + left;
+      this.turnTimer = setTimeout(() => { if (this.destroyed || st !== this.state || st.version !== ver || st.winner != null || st.reaction) return; const r = R.apply(st, st.turn.p, { type: 'timeout' }); if (r.ok) { this.save(); this.emit(r.events); this.kickAI(); } }, left + 400); this.emit([]); }
   };
   LocalGame.prototype.save = function () { if (this.noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify({ t: Date.now(), state: this.state })); } catch (e) { } };
   LocalGame.prototype.destroy = function () { this.destroyed = true; clearTimeout(this.aiTimer); clearTimeout(this.turnTimer); this.listeners = []; };
@@ -84,6 +89,7 @@
     const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     return api('/api/rooms/' + this.code + '/action', { token: this.token, id, action }).then(r => r.ok ? { ok: true } : { ok: false, error: r.error || 'İşlem yapılamadı.' });
   };
+  OnlineGame.prototype.holdClock = function (on) { api('/api/rooms/' + this.code + '/action', { token: this.token, id: 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), action: { type: 'clockHold', on: !!on } }).catch(() => { }); };
   OnlineGame.prototype.lobby = function (op, extra) { return api('/api/rooms/' + this.code + '/lobby', Object.assign({ token: this.token, op }, extra || {})); };
   OnlineGame.prototype.destroy = function () { if (this.es) this.es.close(); this.listeners = []; };
   OnlineGame.create = function (profile, size, aiReplace) { return api('/api/rooms', Object.assign({ size, aiReplace }, profile)); };

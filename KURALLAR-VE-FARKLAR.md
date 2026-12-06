@@ -127,3 +127,11 @@ Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0
 - **Saldırı puanı:** yapıya başarılı saldırı (Yapı Sabotajı, kıyı saldırısı, Liman Baskını) +2; rakip gemiye her isabet +1 (batırınca ayrıca +2); Yol Engeli, İnşaat Gecikmesi, Deniz Ablukası, Gemi Engeli ve abluka kurmak +1. Savunulan saldırı puan getirmez.
 - **Batma uyarısı:** gemin 1 canına düşünce ve rakip kıyısında kaldığı için batmak üzereyken ekranda uyarı çıkar, nasıl kurtarılacağı yazar.
 - **Abluka süresi:** abluka 2 tur sürer (gemide “⛓ abluka · N tur” yazar), sonra kendiliğinden kalkar. Süre dolunca abluka yapan gemi, sahibinin bir sonraki turunda rakip kıyısından ayrılmazsa batar (−5); aynı gemi kıyıdan ayrılmadan yeniden abluka kuramaz.
+
+## Zafer şartları ve hasar (güncelleme)
+- **Zafer:** 3 ev, 3 yol, 1 iskele, 1 tersane, 3 gemi, **3 başarılı saldırı**, **2 abluka** ve 50 puan aynı anda. Başarılı saldırı: yapıya/gemiye isabet, Yol Engeli, İnşaat Gecikmesi, Gemi Engeli. Abluka: iskele ablukası ya da Deniz Ablukası kartı.
+- **Gemiler 3. aşamada** denize açılır ve hareket eder; öncesinde iskelede bekler.
+- **Geri çek düğmesi:** rakip kıyısındaki gemine dokununca “⟲ Geri çek” çıkar; gemiyi en yakın güvenli alana götürür.
+- Rakip kıyısında saldıran gemi, o ziyarette **bir kez** bir tur fazladan kalabilir.
+- **Hasar:** hasarlı yapı 2 tur içinde onarılmazsa yıkılır. **Acil Onarım** her türlü yapıyı onarır.
+- **Süre:** sırası gelen kaptanın ekranında uyarı, kart ya da soru penceresi açıkken 30 saniyelik hamle süresi durur (çevrim içi oyunda turda en fazla 90 saniye).

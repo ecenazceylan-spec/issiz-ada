@@ -61,7 +61,8 @@
   const TYPE_NAME = { ev: 'ev', yol: 'yol', liman: 'iskele', tersane: 'tersane' };
   const TURN_SECONDS = 30;
   const BLOCKADE_TURNS = 2, SHIP_MAX = 4, SHIP_HP = 2, MOVE_RANGE = 2, HAND_LIMIT = 4, START_HAND = 2;
-  const WIN = { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 3, puan: 50 };
+  const WIN = { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 3, saldiri: 3, abluka: 2, puan: 50 };
+  const REPAIR_TURNS = 2; // onarılmayan hasarlı yapı, sahibinin 2 tur sonunda yıkılır
   const STAGE_GOALS = { 1: { ev: 2, yol: 2 }, 2: { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 1 }, 3: WIN };
   const STAGE_NAMES = { 1: 'Kayıp Topraklar', 2: 'Yelkenlerin Yükselişi', 3: 'Denizlerin Hâkimiyeti' };
   const FACTIONS = [
@@ -80,7 +81,7 @@
     s1_asama_odulu: { deck: 1, copies: 2, name: 'Aşama Ödülü', cat: 'ozel', text: 'Bu tur sonunda +5 puan kazan.' },
     s1_yapi_sabotaji: { deck: 1, copies: 4, name: 'Yapı Sabotajı', cat: 'saldiri', text: 'Rakibin bir evine veya yoluna zarar ver. (Savunulmazsa +2 puan kazan.)' },
     s1_yol_genisletme: { deck: 1, copies: 2, name: 'Yol Genişletme', cat: 'insaat', text: 'Tek ana hamlede birbirine bağlantılı 2 yol inşa et.' },
-    s1_acil_onarim: { deck: 1, copies: 2, name: 'Acil Onarım', cat: 'savunma', text: 'Hasarlı bir ev veya yolu onar.' },
+    s1_acil_onarim: { deck: 1, copies: 2, name: 'Acil Onarım', cat: 'savunma', text: 'Hasar almış bir yapını onar ve puanını geri kazan.' },
     s1_cifte_insaat: { deck: 1, copies: 2, name: 'Çifte İnşaat', cat: 'insaat', text: 'Tek ana hamlede 2 yapı inşa et (ev, yol veya ikisi birlikte).' },
     s1_hizli_insaat: { deck: 1, copies: 2, name: 'Hızlı İnşaat', cat: 'insaat', free: true, text: 'Bu tur bir ev veya yolu ana hamle harcamadan inşa et.' },
 
@@ -176,7 +177,7 @@
         faction: p.faction != null ? p.faction : i, portrait: p.portrait != null ? p.portrait : i, banner: p.banner != null ? p.banner : i,
         island: byColor ? facs[i] : seats[i], isAI: !!p.isAI, score: 0, stage: 1, hand: [], tokens: [], penaltySkip: 0,
         fx: { buildBlocked: 0, roadBlocked: 0, blockType: null, blockTypeT: 0, storm: 0, cardBlocked: 0, bonusAction: 0, endBonus: 0, guard: 0, limanGen: false },
-        stats: { yapi: 0, gemi: 0, basariliSaldiri: 0, batirilan: 0, kart: 0, kaybedilen: 0, bonus: 0, odul: 0, ceza: 0 }, firsts: {},
+        stats: { yapi: 0, gemi: 0, basariliSaldiri: 0, abluka: 0, batirilan: 0, kart: 0, kaybedilen: 0, bonus: 0, odul: 0, ceza: 0 }, firsts: {},
       })),
       structures: [], ships: [], decks: {}, discard: {}, choice: null, reaction: null,
       turn: { p: 0, n: 1, actions: 1, baseUsed: false, drawn: false, cardUsed: false, lostAction: false, drawnAfterBase: false, drawnKey: null, usedAny: false },
@@ -194,7 +195,7 @@
   function playerStructs(state, pi, type, activeOnly) { return state.structures.filter(s => s.owner === pi && (!type || s.type === type) && (!activeOnly || !s.damaged)); }
   function playerShips(state, pi) { return state.ships.filter(s => s.owner === pi); }
   function counts(state, pi, activeOnly) {
-    const c = { ev: 0, yol: 0, liman: 0, tersane: 0, gemi: playerShips(state, pi).length, puan: state.players[pi].score };
+    const st0 = state.players[pi].stats || {}; const c = { ev: 0, yol: 0, liman: 0, tersane: 0, gemi: playerShips(state, pi).length, saldiri: st0.basariliSaldiri || 0, abluka: st0.abluka || 0, puan: state.players[pi].score };
     state.structures.forEach(s => { if (s.owner === pi && (!activeOnly || !s.damaged)) c[s.type]++; }); return c;
   }
   function meets(c, goal) { return Object.keys(goal).every(k => c[k] >= goal[k]); }
@@ -255,7 +256,7 @@
   function addLog(state, pi, text, kind) { state.log.push({ t: state.log.length + 1, turn: state.turn ? state.turn.n : 0, p: pi, text, kind: kind || 'info' }); if (state.log.length > 400) state.log.splice(0, state.log.length - 400); }
   function ev(state, e) { state.events.push(e); }
   function addScore(state, pi, d, why) { state.players[pi].score += d; if (d < 0 || (d > 0 && why)) ev(state, { type: 'score', p: pi, d, why: why || '' }); }
-  function attackGain(state, pi, n, why) { addScore(state, pi, n, why); state.players[pi].stats.bonus += n; }
+  function attackGain(state, pi, n, why, kind) { const st = state.players[pi].stats; addScore(state, pi, n, why); st.bonus += n; if (kind === 'abluka') st.abluka = (st.abluka || 0) + 1; else if (kind === 'saldiri') st.basariliSaldiri++; }
   function story(state, pi, text) { ev(state, { type: 'story', p: pi, text }); addLog(state, pi, '“' + text + '”', 'story'); }
   function useAction(state) { state.turn.actions--; state.turn.baseUsed = state.turn.actions <= 0; }
 
@@ -295,8 +296,8 @@
     ev(state, { type: 'destroy', p: st.owner, struct: st.id, cell: st.cell, kind: st.type });
     addLog(state, st.owner, p.name + ' kaptanın ' + TYPE_NAME[st.type] + ' yapısı yıkıldı' + (why ? ' (' + why + ')' : '') + '.', 'battle');
   }
-  function damageStruct(state, st) { if (!st.damaged && !st.pending) addScore(state, st.owner, -POINTS[st.type], TYPE_NAME[st.type] + ' yapın hasar gördü'); st.damaged = true; ev(state, { type: 'sabotage', struct: st.id, cell: st.cell, p: st.owner }); }
-  function repairStruct(state, st) { st.damaged = false; if (!st.pending) addScore(state, st.owner, POINTS[st.type]); ev(state, { type: 'repair', p: st.owner, struct: st.id }); }
+  function damageStruct(state, st) { if (!st.damaged && !st.pending) addScore(state, st.owner, -POINTS[st.type], TYPE_NAME[st.type] + ' yapın hasar gördü'); if (!st.damaged) st.repairLeft = REPAIR_TURNS; st.damaged = true; ev(state, { type: 'sabotage', struct: st.id, cell: st.cell, p: st.owner }); }
+  function repairStruct(state, st) { st.damaged = false; st.repairLeft = 0; if (!st.pending) addScore(state, st.owner, POINTS[st.type]); ev(state, { type: 'repair', p: st.owner, struct: st.id }); }
 
   function produceShip(state, pi, port) {
     const p = state.players[pi];
@@ -309,7 +310,7 @@
   }
   function setShipCell(state, ship, cell, path) {
     const from = ship.cell; ship.cell = cell; ship.inPort = null; ship.blockading = null;
-    if (rivalZoneOwner(state, cell, ship.owner) >= 0) { if (!ship.mustRetreat) { ship.mustRetreat = true; ship.retreatTurn = state.turn.n; } } else { ship.mustRetreat = false; ship.noBlockade = false; }
+    if (rivalZoneOwner(state, cell, ship.owner) >= 0) { if (!ship.mustRetreat) { ship.mustRetreat = true; ship.retreatTurn = state.turn.n; } } else { ship.mustRetreat = false; ship.noBlockade = false; ship.extended = false; }
     ev(state, { type: 'move', p: ship.owner, ship: ship.id, from, to: cell, path: path || [from, cell] });
   }
   function damageShip(state, attackerPi, target, amount, how) { target.hp -= amount; ev(state, { type: 'hit', p: attackerPi, ship: target.id, hp: Math.max(0, target.hp), how }); if (target.hp <= 0) sinkShip(state, target, attackerPi); }
@@ -448,6 +449,11 @@
         sinkShip(state, s, null, 'Rakip kıyısından zamanında geri çekilmedi; gemi oyundan çıkarıldı.');
       }
     });
+    // Onarılmayan hasarlı yapı: sahibinin her tur sonunda süre azalır, bitince yapı yıkılır
+    state.structures.filter(x => x.owner === pi && x.damaged).slice().forEach(x => {
+      x.repairLeft = (x.repairLeft || REPAIR_TURNS) - 1;
+      if (x.repairLeft <= 0) removeStructure(state, x, 'hasarı zamanında onarılmadı');
+    });
     // Abluka süresi: kuran kaptanın her tur sonunda 1 azalır; bitince abluka kalkar, gemi bir sonraki turunda kıyıdan ayrılmalıdır
     playerShips(state, pi).forEach(s => {
       if (s.blockading == null) return;
@@ -568,7 +574,7 @@
       case 'build': { if ((e = needBase(state))) return e; if ((e = doBuildList(state, pi, [{ type: a.kind, cell: a.cell }]))) return e; useAction(state); break; }
       case 'produce': { if ((e = needBase(state))) return e; if ((e = canProduce(state, pi))) return e; produceShip(state, pi, productionPort(state, pi)); useAction(state); break; }
       case 'launch': {
-        if ((e = needBase(state))) return e;
+        if ((e = needBase(state))) return e; if (p.stage < 3) return 'Gemiler 3. aşamada denize açılır. Şimdilik iskelede bekler.';
         const s = ownShip(state, pi, a.ship); if (!s || s.inPort == null) return 'İskelede bekleyen bir gemi seç.';
         const blk = shipMoveBlock(state, s); if (blk) return blk;
         const port = state.structures.find(x => x.id === s.inPort);
@@ -576,13 +582,13 @@
         if (!launchCells(state, s).includes(a.cell)) return 'Gemi yalnızca iskelenin yanındaki boş deniz alanına açılabilir.';
         setShipCell(state, s, a.cell, [port.cell, a.cell]); addLog(state, pi, p.name + ' gemisini denize açtı.', 'ship'); useAction(state); break;
       }
-      case 'move': { if ((e = needBase(state))) return e; if ((e = doMove(state, pi, a.ship, a.cell, MOVE_RANGE))) return e; useAction(state); break; }
+      case 'move': { if ((e = needBase(state))) return e; if (p.stage < 3) return 'Gemi hareketi 3. aşamada açılır.'; if ((e = doMove(state, pi, a.ship, a.cell, MOVE_RANGE))) return e; useAction(state); break; }
       case 'attack': {
         if ((e = needBase(state))) return e; if (p.stage < 3) return 'Deniz savaşları 3. aşamada açılır.';
         const s = ownShip(state, pi, a.ship); if (!s || s.cell == null) return 'Denizdeki bir gemini seç.';
         const tg = state.ships.find(x => x.id === a.target); if (!tg || tg.owner === pi || tg.cell == null) return 'Geçerli bir rakip gemi seç.';
         if (!neighbors(s.cell).includes(tg.cell)) return 'Normal saldırı için rakip gemi komşu deniz biriminde olmalı.';
-        if (s.mustRetreat) s.retreatTurn = state.turn.n; shipAttack(state, pi, s, tg); useAction(state); break;
+        if (s.mustRetreat && !s.extended) { s.retreatTurn = state.turn.n; s.extended = true; } shipAttack(state, pi, s, tg); useAction(state); break;
       }
       case 'bombard': {
         if ((e = needBase(state))) return e; if (p.stage < 3) return 'Kıyı saldırısı 3. aşamada açılır.';
@@ -590,7 +596,7 @@
         const st = state.structures.find(x => x.id === a.struct); if (!st || st.owner === pi) return 'Bir rakip yapı seç.';
         if (!bombardTargets(state, s).includes(st)) return st.damaged ? 'Bu yapı zaten hasarlı.' : 'Gemin önce bu yapının adasının kıyı sularına gelmeli.';
         ev(state, { type: 'attack', p: pi, ship: s.id, struct: st.id, from: s.cell, to: st.cell });
-        if (s.mustRetreat) s.retreatTurn = state.turn.n;
+        if (s.mustRetreat && !s.extended) { s.retreatTurn = state.turn.n; s.extended = true; }
         sabotage(state, pi, st, POINTS.sabotaj, 'Gemi Saldırısı'); useAction(state); break;
       }
       case 'blockade': {
@@ -599,7 +605,7 @@
         const port = state.structures.find(x => x.id === a.port); if (!port || port.type !== 'liman' || port.owner === pi) return 'Bir rakip iskele seç.';
         if (!neighbors(port.cell).includes(s.cell)) return 'Abluka için gemin iskelenin komşu deniz biriminde olmalı.';
         if (s.noBlockade) return 'Bu geminin abluka süresi doldu: önce rakip kıyısından ayrılmalı.';
-        if (s.blockading !== port.id) attackGain(state, pi, POINTS.saldiri, 'abluka kurdun');
+        if (s.blockading !== port.id) attackGain(state, pi, POINTS.saldiri, 'abluka kurdun', 'abluka');
         s.blockading = port.id; s.blockadeLeft = BLOCKADE_TURNS; s.mustRetreat = false;
         addLog(state, pi, p.name + ', ' + state.players[port.owner].name + ' kaptanın iskelesini abluka altına aldı.', 'battle');
         ev(state, { type: 'blockade', p: pi, port: port.id, ship: s.id }); story(state, pi, STORY.abluka); useAction(state); break;
@@ -624,7 +630,7 @@
         const pr = a.params || {};
         if (tk.kind === 'build') { if (!tk.types.includes(pr.kind)) return 'Bu hakla ' + (TYPE_NAME[pr.kind] || 'bu yapı') + ' kurulamaz.'; if ((e = doBuildList(state, pi, [{ type: pr.kind, cell: pr.cell }]))) return e; }
         else if (tk.kind === 'produce') { if ((e = canProduce(state, pi))) return e; produceShip(state, pi, productionPort(state, pi)); }
-        else if (tk.kind === 'move') { if ((e = doMove(state, pi, pr.ship, pr.cell, MOVE_RANGE, 'Filo Desteği'))) return e; }
+        else if (tk.kind === 'move') { if (p.stage < 3) return 'Gemi hareketi 3. aşamada açılır.'; if ((e = doMove(state, pi, pr.ship, pr.cell, MOVE_RANGE, 'Filo Desteği'))) return e; }
         else if (tk.kind === 'trade') {
           const r = state.players[pr.target]; if (!r || r.idx === pi) return 'Takas için bir rakip seç.';
           if (!p.hand.includes(pr.give)) return 'Vereceğin kartı seç.';
@@ -656,13 +662,13 @@
     const rivalShip = () => { const s = state.ships.find(x => x.id === pr.ship); return s && s.owner !== pi ? s : null; };
     switch (key) {
       case 's1_insaat_destegi': p.fx.bonusAction = 1; addLog(state, pi, p.name + ' İnşaat Desteği aldı: bir sonraki turunda iki ana hamle yapacak.', 'card'); return null;
-      case 's1_yol_engeli': { const r = rivalOf(state, pi, pr.target); if (!r) return 'Bir rakip seç.'; r.fx.roadBlocked = 1; attackGain(state, pi, POINTS.saldiri, 'Yol Engeli saldırısı'); addLog(state, pi, p.name + ', ' + r.name + ' kaptanın bir sonraki yol inşasını engelledi.', 'card'); return null; }
+      case 's1_yol_engeli': { const r = rivalOf(state, pi, pr.target); if (!r) return 'Bir rakip seç.'; r.fx.roadBlocked = 1; attackGain(state, pi, POINTS.saldiri, 'Yol Engeli saldırısı', 'saldiri'); addLog(state, pi, p.name + ', ' + r.name + ' kaptanın bir sonraki yol inşasını engelledi.', 'card'); return null; }
       case 's1_asama_odulu': p.fx.endBonus += 5; return null;
       case 's1_yapi_sabotaji': { const st = rivalStruct(['ev', 'yol']); if (!st) return 'Rakibin hasarsız bir evini veya yolunu seç.'; sabotage(state, pi, st, POINTS.sabotaj, 'Yapı Sabotajı'); return null; }
       case 's1_yol_genisletme': { const b = pr.builds || []; if (b.length !== 2 || b.some(x => x.type !== 'yol')) return 'İki yolun yerini seç.'; if (!neighbors(b[0].cell).includes(b[1].cell)) return 'İki yol birbirine bağlantılı (komşu) olmalı.'; return doBuildList(state, pi, b); }
       case 's1_acil_onarim': case 's2_acil_onarim': case 's3_acil_onarim': {
         const st = state.structures.find(x => x.id === pr.struct && x.owner === pi && x.damaged);
-        if (!st) return 'Hasarlı bir yapını seç.'; if (key === 's1_acil_onarim' && !['ev', 'yol'].includes(st.type)) return 'Bu kart yalnızca ev veya yolu onarır.';
+        if (!st) return 'Hasarlı bir yapını seç.';
         repairStruct(state, st); addLog(state, pi, p.name + ' ' + TYPE_NAME[st.type] + ' yapısını onardı ve puanını geri kazandı.', 'card'); return null;
       }
       case 's1_cifte_insaat': { const b = pr.builds || []; if (b.length !== 2 || b.some(x => !['ev', 'yol'].includes(x.type))) return 'İki yapı (ev veya yol) yerleştir.'; return doBuildList(state, pi, b); }
@@ -673,7 +679,7 @@
         const s = produceShip(state, pi, port); setShipCell(state, s, pr.cell, [port.cell, pr.cell]); return null;
       }
       case 's2_hizli_insaat': { if (!['liman', 'tersane'].includes(pr.kind)) return 'Bir iskele veya tersane yerleştir.'; return doBuildList(state, pi, [{ type: pr.kind, cell: pr.cell }]); }
-      case 's2_insaat_gecikmesi': { const r = rivalOf(state, pi, pr.target); if (!r) return 'Bir rakip seç.'; if (!STRUCT_TYPES.includes(pr.kind)) return 'Engellenecek yapı türünü seç.'; r.fx.blockType = pr.kind; r.fx.blockTypeT = 1; attackGain(state, pi, POINTS.saldiri, 'İnşaat Gecikmesi saldırısı'); addLog(state, pi, p.name + ', ' + r.name + ' kaptanın bir sonraki turda ' + TYPE_NAME[pr.kind] + ' inşasını engelledi.', 'card'); return null; }
+      case 's2_insaat_gecikmesi': { const r = rivalOf(state, pi, pr.target); if (!r) return 'Bir rakip seç.'; if (!STRUCT_TYPES.includes(pr.kind)) return 'Engellenecek yapı türünü seç.'; r.fx.blockType = pr.kind; r.fx.blockTypeT = 1; attackGain(state, pi, POINTS.saldiri, 'İnşaat Gecikmesi saldırısı', 'saldiri'); addLog(state, pi, p.name + ', ' + r.name + ' kaptanın bir sonraki turda ' + TYPE_NAME[pr.kind] + ' inşasını engelledi.', 'card'); return null; }
       case 's2_kiyi_savunmasi': { const st = state.structures.find(x => x.id === pr.struct && x.owner === pi && (x.type === 'liman' || x.type === 'tersane')); if (!st) return 'İskeleni veya tersaneni seç.'; st.shield = 1; ev(state, { type: 'shieldUp', p: pi, struct: st.id, cell: st.cell }); addLog(state, pi, p.name + ' ' + TYPE_NAME[st.type] + ' yapısını sabotaja karşı korumaya aldı.', 'card'); return null; }
       case 's2_yapi_sabotaji': case 's3_yapi_sabotaji': { const st = rivalStruct(STRUCT_TYPES); if (!st) return 'Rakibin hasarsız bir yapısını seç.'; sabotage(state, pi, st, POINTS.sabotaj, 'Yapı Sabotajı'); return null; }
       case 's3_hizli_seyir': return doMove(state, pi, pr.ship, pr.cell, MOVE_RANGE + 2, 'Hızlı Seyir');
@@ -699,8 +705,8 @@
       case 's3_deniz_ablukasi': case 's3_gemi_engeli': {
         const s = rivalShip(); if (!s) return 'Rakibin bir gemisini seç.';
         if (s.safe) { addLog(state, pi, state.players[s.owner].name + ' kaptanın gemisi Güvenli Geçiş ile korunuyordu; kart etkisiz kaldı.', 'battle'); ev(state, { type: 'shield', p: s.owner, why: 'Güvenli Geçiş', cell: s.cell }); return null; }
-        if (key === 's3_deniz_ablukasi') { s.frozen = 1; attackGain(state, pi, POINTS.saldiri, 'Deniz Ablukası saldırısı'); addLog(state, pi, p.name + ', Deniz Ablukası ile ' + state.players[s.owner].name + ' kaptanın bir gemisini durdurdu.', 'battle'); ev(state, { type: 'freeze', p: pi, ship: s.id }); }
-        else { s.slow = 1; attackGain(state, pi, POINTS.saldiri, 'Gemi Engeli saldırısı'); addLog(state, pi, p.name + ', Gemi Engeli ile ' + state.players[s.owner].name + ' kaptanın bir gemisini yavaşlattı.', 'battle'); ev(state, { type: 'freeze', p: pi, ship: s.id, slow: true }); }
+        if (key === 's3_deniz_ablukasi') { s.frozen = 1; attackGain(state, pi, POINTS.saldiri, 'Deniz Ablukası', 'abluka'); addLog(state, pi, p.name + ', Deniz Ablukası ile ' + state.players[s.owner].name + ' kaptanın bir gemisini durdurdu.', 'battle'); ev(state, { type: 'freeze', p: pi, ship: s.id }); }
+        else { s.slow = 1; attackGain(state, pi, POINTS.saldiri, 'Gemi Engeli saldırısı', 'saldiri'); addLog(state, pi, p.name + ', Gemi Engeli ile ' + state.players[s.owner].name + ' kaptanın bir gemisini yavaşlattı.', 'battle'); ev(state, { type: 'freeze', p: pi, ship: s.id, slow: true }); }
         return null;
       }
       case 's3_liman_baskini': {
@@ -732,7 +738,7 @@
   function test(state, pi, action) { const w = clone(state); w.events = []; if (!w.decks) { w.decks = {}; w.discard = {}; DECK_IDS.forEach(d => { w.decks[d] = []; w.discard[d] = []; }); w.rng = 1; } try { return applyInner(w, pi, action) || null; } catch (e) { return e.message; } }
 
   return {
-    pendingActor, bombardTargets, TURN_SECONDS, SHIP_MAX, BLOCKADE_TURNS, COLS, ROWS, ISLANDS, CENTER, MAP, SEATS, POINTS, SHIP_HP, MOVE_RANGE, HAND_LIMIT, START_HAND, WIN, STAGE_GOALS, STAGE_NAMES, TYPE_NAME,
+    pendingActor, bombardTargets, REPAIR_TURNS, TURN_SECONDS, SHIP_MAX, BLOCKADE_TURNS, COLS, ROWS, ISLANDS, CENTER, MAP, SEATS, POINTS, SHIP_HP, MOVE_RANGE, HAND_LIMIT, START_HAND, WIN, STAGE_GOALS, STAGE_NAMES, TYPE_NAME,
     FACTIONS, CARDS, DECKS, DECK_IDS, DECK_NAMES, STORY,
     cellId, cellCR, neighbors, hexDist, isSea, dirIndex,
     createGame, apply, test, viewFor, goalsFor, counts, meets, nameOf,

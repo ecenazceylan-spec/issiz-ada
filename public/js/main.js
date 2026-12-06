@@ -78,10 +78,10 @@
     s.caps.slice(0, s.count).forEach((c, i) => {
       const used = s.caps.slice(0, s.count).filter((_, j) => j !== i).map(x => x.faction);
       const d = document.createElement('div'); d.className = 'captain' + (c.ai ? ' ai' : '');
-      d.innerHTML = `<h4>${c.ai ? 'Yapay Zekâ Kaptan' : (i + 1) + '. Kaptan'} <span class="tag">${R.ISLANDS[R.SEATS[s.count][i]].name}</span></h4>
+      d.innerHTML = `<h4>${c.ai ? 'Yapay Zekâ Kaptan' : (i + 1) + '. Kaptan'} <span class="tag">${R.ISLANDS[c.faction].name}</span></h4>
         <input type="text" maxlength="20" placeholder="Kaptan adını yaz" value="${esc(c.name)}">
         <div class="pick-label">Portre</div><div class="portraits">${Array.from({ length: 8 }, (_, k) => `<button data-p="${k}" class="${c.portrait === k ? 'on' : ''}">${Art.portrait(k, c.faction)}</button>`).join('')}</div>
-        <div class="pick-label">Topluluk ve renk</div><div class="factions">${R.FACTIONS.map((f, k) => `<button data-f="${k}" class="${c.faction === k ? 'on' : ''}" style="background:linear-gradient(${f.color},${f.dark})" ${used.includes(k) ? 'disabled' : ''}>${f.name}</button>`).join('')}</div>
+        <div class="pick-label">Topluluk ve renk</div><div class="factions">${R.FACTIONS.map((f, k) => `<button data-f="${k}" class="${c.faction === k ? 'on' : ''}" style="background:linear-gradient(${f.color},${f.dark})" ${used.includes(k) ? 'disabled' : ''}>${f.name}<small class="fisl">${R.ISLANDS[k].name}</small></button>`).join('')}</div>
         <div class="pick-label">Sancak</div><div class="banners">${[0, 1, 2, 3].map(k => `<button data-b="${k}" class="${c.banner === k ? 'on' : ''}">${Art.banner(c.faction, k)}</button>`).join('')}</div>`;
       d.querySelector('input').oninput = e => { c.name = e.target.value; };
       d.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { c.portrait = +b.dataset.p; renderSetup(); });
@@ -105,7 +105,7 @@
   function profileForm(id, p) {
     return `<input type="text" id="${id}-name" maxlength="20" placeholder="Kaptan adın" value="${esc(p.name || '')}" style="width:100%;font-size:18px;padding:8px;border:1px solid #8a6a3a;border-radius:4px;background:#fbf4e2;user-select:text">
       <div class="pick-label">Portre</div><div class="portraits" id="${id}-p">${Array.from({ length: 8 }, (_, k) => `<button data-p="${k}" class="${p.portrait === k ? 'on' : ''}">${Art.portrait(k, p.faction)}</button>`).join('')}</div>
-      <div class="pick-label">Topluluk</div><div class="factions" id="${id}-f">${R.FACTIONS.map((f, k) => `<button data-f="${k}" class="${p.faction === k ? 'on' : ''}" style="background:linear-gradient(${f.color},${f.dark})">${f.name}</button>`).join('')}</div>
+      <div class="pick-label">Topluluk</div><div class="factions" id="${id}-f">${R.FACTIONS.map((f, k) => `<button data-f="${k}" class="${p.faction === k ? 'on' : ''}" style="background:linear-gradient(${f.color},${f.dark})">${f.name}<small class="fisl">${R.ISLANDS[k].name}</small></button>`).join('')}</div>
       <div class="pick-label">Sancak</div><div class="banners" id="${id}-b">${[0, 1, 2, 3].map(k => `<button data-b="${k}" class="${p.banner === k ? 'on' : ''}">${Art.banner(p.faction, k)}</button>`).join('')}</div>`;
   }
   function bindProfile(id, p, rerender) {
@@ -155,12 +155,13 @@
   app.onLobby = v => { };
   function renderLobby(v, ctrl) {
     const seats = $('#lobby-seats'); seats.innerHTML = '';
+    const takenIsl = v.slots.filter(Boolean).map(x => x.faction); const freeIsl = [0, 1, 2, 3].filter(k => !takenIsl.includes(k));
     for (let i = 0; i < v.size; i++) {
-      const s = v.slots[i]; const d = document.createElement('div'); d.className = 'seat isl' + R.SEATS[v.size][i] + (s ? (s.ready || s.host ? ' ready' : '') : ' empty');
+      const s = v.slots[i]; const isl = s ? s.faction : freeIsl.shift(); const d = document.createElement('div'); d.className = 'seat isl' + isl + (s ? (s.ready || s.host ? ' ready' : '') : ' empty');
       if (s) d.innerHTML = `<div class="chair-wrap"><div class="mast"><div class="flag">${Art.banner(s.faction, s.banner)}</div></div><div class="chair">${Art.portrait(s.portrait, s.faction)}</div></div>
-        <div class="info"><div class="nm">${esc(s.name)}${s.host ? ' ⚓' : ''}${i === v.me ? ' (sen)' : ''}</div><div class="isl">${R.ISLANDS[R.SEATS[v.size][i]].name}</div><div class="st"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.isAI ? 'Yapay zekâ' : s.connected ? 'Bağlı' : 'Bağlantı yok'} · ${s.host ? 'Oda sahibi' : s.ready ? 'Hazır' : 'Hazırlanıyor'}</div></div>
+        <div class="info"><div class="nm">${esc(s.name)}${s.host ? ' ⚓' : ''}${i === v.me ? ' (sen)' : ''}</div><div class="isl" style="color:${R.FACTIONS[s.faction].color};filter:brightness(1.5)">${R.ISLANDS[s.faction].name}</div><div class="st"><span class="dot ${s.connected ? '' : 'off'}"></span>${s.isAI ? 'Yapay zekâ' : s.connected ? 'Bağlı' : 'Bağlantı yok'} · ${s.host ? 'Oda sahibi' : s.ready ? 'Hazır' : 'Hazırlanıyor'}</div></div>
         ${v.host && s.isAI ? `<button class="mini-btn danger" data-rm="${i}">Çıkar</button>` : ''}`;
-      else d.innerHTML = `<div class="chair"></div><div class="info"><div class="nm">Boş koltuk</div><div class="isl">${R.ISLANDS[R.SEATS[v.size][i]].name}</div><div class="st">Bekleniyor…</div></div>`;
+      else d.innerHTML = `<div class="chair"></div><div class="info"><div class="nm">Boş koltuk</div><div class="isl">Adası, seçeceği renge göre belirlenir</div><div class="st">Bekleniyor…</div></div>`;
       seats.appendChild(d);
     }
     $$('[data-rm]').forEach(b => b.onclick = () => ctrl.lobby('removeAI', { slot: +b.dataset.rm }));
@@ -175,7 +176,7 @@
     const me = v.slots[v.me];
     const used = v.slots.filter((s, i) => s && i !== v.me).map(s => s.faction);
     $('#lobby-me').innerHTML = `<div class="pick-label" style="color:#e3cf9f">Kaptan adın</div><input type="text" id="lm-name" maxlength="20" value="${esc(me.name)}" style="font-size:17px;padding:6px;border-radius:4px;border:1px solid #a47a30;background:#fbf4e2;user-select:text">
-      <div class="pick-label" style="color:#e3cf9f">Topluluk</div><div class="factions">${R.FACTIONS.map((f, k) => `<button data-f="${k}" class="${me.faction === k ? 'on' : ''}" style="background:linear-gradient(${f.color},${f.dark})" ${used.includes(k) ? 'disabled' : ''}>${f.name}</button>`).join('')}</div>
+      <div class="pick-label" style="color:#e3cf9f">Topluluk</div><div class="factions">${R.FACTIONS.map((f, k) => `<button data-f="${k}" class="${me.faction === k ? 'on' : ''}" style="background:linear-gradient(${f.color},${f.dark})" ${used.includes(k) ? 'disabled' : ''}>${f.name}<small class="fisl">${R.ISLANDS[k].name}</small></button>`).join('')}</div>
       <div class="pick-label" style="color:#e3cf9f">Portre</div><div class="portraits">${Array.from({ length: 8 }, (_, k) => `<button data-p="${k}" class="${me.portrait === k ? 'on' : ''}">${Art.portrait(k, me.faction)}</button>`).join('')}</div>
       <div class="pick-label" style="color:#e3cf9f">Sancak</div><div class="banners">${[0, 1, 2, 3].map(k => `<button data-b="${k}" class="${me.banner === k ? 'on' : ''}">${Art.banner(me.faction, k)}</button>`).join('')}</div>`;
     $('#lm-name').onchange = e => ctrl.lobby('profile', { name: e.target.value });
@@ -244,7 +245,7 @@
       { t: 'Ödül Destesi', h: R.DECKS.odul.map(cardList).join('') },
       { t: 'Ceza Destesi', h: R.DECKS.ceza.map(cardList).join('') },
       { t: 'Kart Çekme', h: `<p>Destenin en üstteki kartını parmağınla ya da farenle tut ve <b>kendine doğru çek</b>. Yeterince çekmeden bırakırsan kart desteye geri döner ve hakkın harcanmaz.</p><p>Kart desteden ayrılınca ekranın ortasında döner, ön yüzü ortaya çıkar ve eline yerleşir.</p><ul><li>Elinde en fazla <b>${R.HAND_LIMIT}</b> kart olabilir; doluysa önce bırakacağın kartı seçersin.</li><li>Aynı isimli karttan iki tane bulunduramazsın.</li><li>Yalnızca bulunduğun aşamanın destesinden kart çekersin.</li><li>Elinden bıraktığın kartın aynısı o çekişte gelmez.</li><li><b>Tepki kartları</b> (Güçlü Savunma, İnşaat Sabotajı) oynanmaz; gereken an gelince kendiliğinden kullanılır.</li><li><b>Hamlesiz kartlar</b> (Hızlı İnşaat, Hızlı Gemi Üretimi) ana hamleni harcamaz. Bir turda yine de yalnızca bir strateji kartı kullanılır.</li><li>Rakipler yalnızca kart sayını görür, içeriğini göremez.</li></ul>` },
-      { t: 'Kart Kullanma', h: `<p>Kartı elinden tut ve haritadaki uygun hedefe sürükle. Hasar alan yapının puanı düşer ve onarılana kadar görevlere sayılmaz. Kart tutulduğunda kullanılabileceği hedefler ışıklanır: saldırı kartlarında rakip gemiler ve yapılar, savunma kartlarında kendi gemilerin, inşaat kartlarında kendi adan.</p><p>Geçersiz bir yere bırakılan kart eline geri döner; kart da hamle hakkın da harcanmaz. <b>Çifte İnşaat</b> gibi kartlarda izin verilen sayıda minyatürü kendin yerleştirirsin.</p><p>Bir kartı incelemek için üzerine kısa dokun.</p>` },
+      { t: 'Kart Kullanma', h: `<p>Kartı iki adımda kullanırsın: önce kartı elinden tutup <b>yukarı çek ve bırak</b> (ya da karta dokunup “Kartı Kullan”a bas). Kart hazırda kalır ve kullanılabileceği yerler haritada ışıklanır. Sonra <b>ışıklı alanlardan birine dokun</b>; kartı adanın üzerine taşıman gerekmez. Vazgeçersen “İptal”e bas ya da kartı rafa geri bırak. Hasar alan yapının puanı düşer ve onarılana kadar görevlere sayılmaz. Kart tutulduğunda kullanılabileceği hedefler ışıklanır: saldırı kartlarında rakip gemiler ve yapılar, savunma kartlarında kendi gemilerin, inşaat kartlarında kendi adan.</p><p>Geçersiz bir yere bırakılan kart eline geri döner; kart da hamle hakkın da harcanmaz. <b>Çifte İnşaat</b> gibi kartlarda izin verilen sayıda minyatürü kendin yerleştirirsin.</p><p>Bir kartı incelemek için üzerine kısa dokun.</p>` },
       ...[1, 2, 3].map(s => ({ t: s + '. Aşama Destesi', h: `<p>Toplam ${R.DECKS[s].reduce((t, k) => t + R.CARDS[k].copies, 0)} kart.</p>` + R.DECKS[s].map(cardList).join('') })),
       { t: 'Gemi Üretimi', h: `<p>Gemi üretmek için bir <b>liman</b> ve çalışan bir <b>tersane</b> gerekir. Gemi minyatürünü adana sürükle: tersanede iskelet, gövde, direkler ve yelkenler sırayla oluşur.</p><p>Üretilen gemi önce <b>limanda bekler</b>. Denize açılmak ayrı bir temel hamledir: limana ya da gemiye dokun, “Denize Aç”ı seç ve limanın yanındaki boş deniz alanını belirle.</p><p>Abluka altındaki limandan gemi üretilemez ve gemi denize açılamaz.</p>` },
       { t: 'Gemi Hareketi', h: `<p>Gemine dokun, “Hareket”i seç: ulaşabileceği alanlar ışıklanır. Gemi bir hamlede en fazla <b>${R.MOVE_RANGE} bağlantılı altıgen</b> ilerler.</p><ul><li>Adaların üzerinden geçemez.</li><li>Başka geminin bulunduğu alana giremez, dolu alanlardan geçemez.</li><li>Rakibin limanını kendi limanı gibi kullanamaz.</li></ul><h3>Rakip adasına giriş</h3><p>Rakip bir adanın kıyı sularına giren gemi, sahibinin <b>bir sonraki turunda</b> geri çekilmek zorundadır. Geri çekilmezse oyundan çıkarılır ve o geminin puanı (−5) kaybedilir. Abluka uygulayan gemi bu yükümlülükten muaftır.</p>` },
@@ -302,7 +303,7 @@
       { t: 'Rakip kaptan turunu geçti. Şimdi <b>Yol</b> minyatürünü adana sürükle. Yollar yapılarını birbirine bağlar (+1 puan).', arrow: at('.mini[data-type="yol"]'), until: a => a.type === 'build' && a.kind === 'yol' },
       { t: 'Çanı çalarak turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn' },
       { t: 'Şimdi kart çekme zamanı. Destenin en üstteki kartını <b>tut ve kendine doğru çek</b>. Yeterince çekmeden bırakırsan kart geri döner.', arrow: at('#deck'), until: a => a.type === 'draw' },
-      { t: 'Kart döndü ve eline geçti: <b>Çifte İnşaat</b>. Kartı elinden tut ve <b>adana sürükle</b>. Sonra iki minyatürü yerleştir: bir ev ve bir yol koyarsan 1. aşamayı tamamlarsın!', arrow: at('.hand-card[data-card="s1_cifte_insaat"]'), until: a => a.type === 'card' },
+      { t: 'Kart döndü ve eline geçti: <b>Çifte İnşaat</b>. Kartı elinden tut, <b>yukarı çekip bırak</b>; sonra adanda ışıklanan bir alana dokun. Sonra iki minyatürü yerleştir: bir ev ve bir yol koyarsan 1. aşamayı tamamlarsın!', arrow: at('.hand-card[data-card="s1_cifte_insaat"]'), until: a => a.type === 'card' },
       { t: 'Kart kullanmak temel hamleni tüketir. Çanı çal.', arrow: at('#bell'), until: a => a.type === 'endTurn', after: () => { if (me().stage < 2) force(s => { const p = s.players[0]; const need = R.STAGE_GOALS[1]; const c = R.counts(s, 0); ['ev', 'yol'].forEach(k => { for (let n = c[k]; n < need[k]; n++) { const cell = R.buildableCells(s, 0, k)[0]; s.structures.push({ id: s.nextId++, owner: 0, type: k, cell, disabled: 0 }); p.score += R.POINTS[k]; } }); p.stage = 2; p.score += 2; }); } },
       { t: '2. aşamadasın: <b>Yelkenlerin Yükselişi</b>! Şimdi <b>İskele</b> (liman) minyatürünü adanın denize bakan kıyısına sürükle.', arrow: at('.mini[data-type="liman"]'), until: a => a.type === 'build' && a.kind === 'liman' },
       { t: 'Aşama geçişinde bir <b>Ödül kartı</b> çektin; ödüller hemen uygulanır. Şimdi turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn' },

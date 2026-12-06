@@ -15,6 +15,15 @@ function scoreOk(s, p) {
 }
 function endRound(s) { const n = s.players.length; for (let i = 0; i < n; i++) R.apply(s, s.turn.p, { type: 'endTurn' }); }
 
+// --- Ada, kaptanın seçtiği renge göre belirlenir
+{
+  const s = R.createGame({ seed: 3, players: [{ name: 'A', faction: 3 }, { name: 'B', faction: 1 }] });
+  ok(P(s, 0).island === 3 && P(s, 1).island === 1, 'renk → ada: Zümrüt Batı, Safir Doğu');
+  const t = R.createGame({ seed: 4, players: [{ name: 'A', faction: 2 }, { name: 'B', faction: 0 }, { name: 'C', faction: 1 }] });
+  ok(t.players.map(p => p.island).join() === '2,0,1', 'renk → ada: üç oyuncu');
+  ok(R.buildableCells(s, 0, 'ev').every(c => R.MAP.terrain[c] === 3), 'kaptan yalnız kendi renginin adasına kurar');
+}
+
 // --- Desteler: ortak, karışık, sınırlı
 {
   const s = game(4, 7);

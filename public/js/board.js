@@ -376,7 +376,7 @@
     const q = this.quality === 'yuksek' ? 1 : this.quality === 'orta' ? 0.8 : 0.55;
     this.q = q;
     this.islands = ALL_ISL.map((_, i) => buildIsland(i, q));
-    this.sea = buildSea(this.islands, this.quality === 'dusuk' ? 0.22 : 0.3);
+    this.seaEdge = null; this.sea = buildSea(this.islands, this.quality === 'dusuk' ? 0.22 : 0.3);
     this.waveTile = buildWaveTile();
     this.treeSprites = {}; ['pine', 'broad', 'palm', 'bush'].forEach(t => { this.treeSprites[t] = treeSprite(t, 1.4); });
     this.rockSprite = rockSprite(1.3);
@@ -390,15 +390,28 @@
     this.canvas.width = Math.round(r.width * dpr); this.canvas.height = Math.round(r.height * dpr);
     this.clampCam();
   };
-  Board.prototype.minZoom = function () { return Math.min(this.W / (WORLD_W * 1.02), this.H / (WORLD_H * K * 1.02)); };
-  Board.prototype.fitAll = function () { this.cam = { x: WORLD_W / 2, y: WORLD_H * K / 2, z: this.minZoom() }; };
+  // Ekranın panellerle kapanmayan bölümü (üst oyuncu şeridi, alt el rafı, açık danışman paneli)
+  Board.prototype.setInsets = function (ins) { this.ins = Object.assign({ t: 0, b: 0, l: 0, r: 0 }, ins); this.clampCam(); };
+  Board.prototype.inner = function () { const i = this.ins || { t: 0, b: 0, l: 0, r: 0 }; return { l: i.l, r: i.r, t: i.t, b: i.b, w: Math.max(120, this.W - i.l - i.r), h: Math.max(120, this.H - i.t - i.b) }; };
+  Board.prototype.minZoom = function () { const n = this.inner(); return Math.min(n.w / (WORLD_W * 1.02), n.h / (WORLD_H * K * 1.02)); };
+  Board.prototype.fitAll = function () { const z = this.minZoom(), n = this.inner(); this.cam = { x: WORLD_W / 2 - (n.l - n.r) / 2 / z, y: WORLD_H * K / 2 - (n.t - n.b) / 2 / z, z }; this.clampCam(); };
   Board.prototype.clampCam = function () {
-    const c = this.cam; const mz = this.minZoom(); c.z = clamp(c.z, mz, 2);
-    const hw = this.W / 2 / c.z, hh = this.H / 2 / c.z;
-    c.x = WORLD_W <= hw * 2 ? WORLD_W / 2 : clamp(c.x, hw, WORLD_W - hw);
-    c.y = WORLD_H * K <= hh * 2 ? WORLD_H * K / 2 : clamp(c.y, hh, WORLD_H * K - hh);
+    const c = this.cam; const mz = this.minZoom(); c.z = clamp(c.z, mz, 2); const n = this.inner();
+    // dünyanın kenarı, panellerin iç kenarına kadar gelebilir: köşedeki adalar da serbest alana taşınabilir
+    const xmin = (this.W / 2 - n.l) / c.z, xmax = WORLD_W - (this.W / 2 - n.r) / c.z;
+    const ymin = (this.H / 2 - n.t) / c.z, ymax = WORLD_H * K - (this.H / 2 - n.b) / c.z;
+    c.x = xmin > xmax ? (xmin + xmax) / 2 : clamp(c.x, xmin, xmax);
+    c.y = ymin > ymax ? (ymin + ymax) / 2 : clamp(c.y, ymin, ymax);
   };
-  Board.prototype.focus = function (wx, wy, z) { this.camT = { x: wx, y: wy * K, z: z || Math.max(this.cam.z, this.minZoom() * 1.9), t0: performance.now(), from: Object.assign({}, this.cam) }; };
+  Board.prototype.focus = function (wx, wy, z) { z = z || Math.max(this.cam.z, this.minZoom() * 1.9); const n = this.inner(); this.camT = { x: wx - (n.l - n.r) / 2 / z, y: wy * K - (n.t - n.b) / 2 / z, z, t0: performance.now(), from: Object.assign({}, this.cam) }; };
+  // Adayı serbest alana sığdır: adanın kendi genişliğine göre yakınlaş
+  Board.prototype.fitIsland = function (i, pad) {
+    const cells = i < 4 ? R.MAP.land[i] : [R.cellId(R.CENTER.c, R.CENTER.r)]; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    cells.forEach(c => { const p = CENTERS[c]; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
+    const m = (pad || 1.6) * S, n = this.inner(); const w = x1 - x0 + m * 2, h = (y1 - y0 + m * 2) * K;
+    const z = clamp(Math.min(n.w / w, n.h / h), this.minZoom(), 1.6);
+    this.focus((x0 + x1) / 2, (y0 + y1) / 2, z);
+  };
   Board.prototype.focusIsland = function (i, z) { const isl = ALL_ISL[i]; const c = CENTERS[R.cellId(isl.c, isl.r)]; this.focus(c.x, c.y, z); };
   Board.prototype.pan = function (dx, dy) { this.camT = null; this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; this.clampCam(); };
   Board.prototype.zoomAt = function (f, sx, sy) {
@@ -497,13 +510,16 @@
     // zemin dönüşümü (foreshortening)
     x.save(); x.translate(this.W / 2, this.H / 2); x.scale(z, z * K); x.translate(-this.cam.x, -this.cam.y / K);
     x.imageSmoothingEnabled = true;
+    // harita dışı: kenardaki derin deniz rengiyle dolar (dalgalar üstüne de uzanır), kenar görünmez
+    if (!this.seaEdge) { try { const sc = this.sea.can, g = sc.getContext('2d'); const w = sc.width, h = sc.height, d = [g.getImageData(0, 0, w, 3).data, g.getImageData(0, h - 3, w, 3).data, g.getImageData(0, 0, 3, h).data, g.getImageData(w - 3, 0, 3, h).data]; let r = 0, gg = 0, bb = 0, n = 0; d.forEach(a => { for (let i = 0; i < a.length; i += 4) { r += a[i]; gg += a[i + 1]; bb += a[i + 2]; n++; } }); this.seaEdge = `rgb(${r / n | 0},${gg / n | 0},${bb / n | 0})`; } catch (e) { this.seaEdge = '#0d3550'; } }
+    x.fillStyle = this.seaEdge; x.fillRect(-WORLD_W, -WORLD_H, WORLD_W * 3, WORLD_H * 3);
     x.drawImage(this.sea.can, 0, 0, WORLD_W, WORLD_H);
     // dalgalar
     if (this.quality !== 'dusuk') {
       const pat = x.createPattern(this.waveTile, 'repeat');
-      x.save(); x.beginPath(); x.rect(0, 0, WORLD_W, WORLD_H); x.clip();
+      x.save(); x.beginPath(); x.rect(-WORLD_W, -WORLD_H, WORLD_W * 3, WORLD_H * 3); x.clip();
       x.globalAlpha = 0.22; x.globalCompositeOperation = 'lighter';
-      x.save(); x.translate((t * 7) % 256, (t * 3) % 256); x.fillStyle = pat; x.fillRect(-256, -256, WORLD_W + 512, WORLD_H + 512); x.restore();
+      x.save(); x.translate((t * 7) % 256, (t * 3) % 256); x.fillStyle = pat; x.fillRect(-WORLD_W - 256, -WORLD_H - 256, WORLD_W * 3 + 512, WORLD_H * 3 + 512); x.restore();
       x.save(); x.scale(1.7, 1.7); x.translate((-t * 5) % 256, (t * 5) % 256); x.globalAlpha = 0.12; x.fillStyle = pat; x.fillRect(-256, -256, WORLD_W, WORLD_H); x.restore();
       x.restore();
       x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1;

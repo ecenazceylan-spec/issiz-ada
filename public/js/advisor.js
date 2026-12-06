@@ -46,7 +46,7 @@
         return { ic: ICON.attack, t: `${own} kaptanın gemisine ateş aç`, r: (sink ? `Gemi batar: +${P.batirma} puan, ${own} −5 puan kaybeder.` : 'Gemi 1 hasar alır (2 hasarda batar).') + ' Savunulursa: sonraki tur temel hamleni kaybedersin ve Ceza kartı çekersin.', how: 'Gemine dokun, “Saldır”ı seç, rakip gemiye dokun.', risk: true };
       }
       case 'blockade': return { ic: ICON.blockade, t: 'Rakip iskeleyi abluka altına al', r: 'Gemin orada kaldıkça rakip o iskeleden gemi üretemez ve denize açamaz.', how: 'Gemine dokun, “Abluka”yı seç.' };
-      case 'card': { const c = R.CARDS[a.card]; return { ic: ICON.card, t: `${c.name} kartını oyna`, r: c.text + (c.free ? ' (Temel hamleni harcamaz.)' : ' (Temel hamleni kullanır.)'), how: 'Kartı elinden ışıklı hedefe sürükle.', card: a.card }; }
+      case 'card': { const c = R.CARDS[a.card]; return { ic: ICON.card, t: `${c.name} kartını oyna`, r: c.text + (c.free ? ' (Temel hamleni harcamaz.)' : ' (Temel hamleni kullanır.)'), how: 'Kartı elinden yukarı çekip bırak, sonra haritada ışıklanan yere dokun.', card: a.card }; }
       case 'token': { const tk = p.tokens.find(x => x.id === a.token); return { ic: ICON.token, t: 'Ödül hakkını kullan' + (tk ? ': ' + R.CARDS[tk.src].name : ''), r: tokenResult(tk) + ' Tur bitince bu hak kaybolur.', how: 'Sol alttaki ödül mührüne dokun.' }; }
       case 'endTurn': return { ic: ICON.endTurn, t: 'Turu bitir', r: 'Bu tur yapabileceğin faydalı bir hamle kalmadı; sıra sonraki kaptana geçer.', how: 'Sağ alttaki zile bas.' };
     }

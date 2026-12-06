@@ -43,7 +43,7 @@
   GameUI.prototype.onView = function (v, events, isNew, first) {
     const prev = this.view; this.prevView = prev; this.view = v; this.me = v.me;
     this.board.setView(v, events, isNew && !first);
-    if (first) { this.board.fitAll(); setTimeout(() => this.board.focusIsland(v.players[this.me].island, this.board.minZoom() * 1.55), 400); }
+    if (first) { this.updateInsets(); this.board.fitAll(); setTimeout(() => { this.updateInsets(); this.focusHome(); }, 400); }
     this.renderAll();
     if (isNew) this.handleEvents(events, prev);
     // tur değişimi
@@ -52,6 +52,7 @@
       const was = this.lastTurnKey; this.lastTurnKey = turnKey;
       if (was != null && v.winner == null) this.turnBanner(v.turn.p);
       if (v.seatChanged && this.ctrl.hotseat && v.winner == null) this.curtain(v.turn.p);
+      if (was != null && v.turn.p === this.me && v.winner == null && !this.ctrl.hotseat) setTimeout(() => this.focusHome(), 700);
       if (v.turn.p === this.me && v.turn.lostAction) this.toast('Başarısız saldırı cezası: bu tur temel hamle yapamazsın.', 'err');
       if (this.mode) this.clearMode();
     }
@@ -289,7 +290,8 @@
     $('#bell').onclick = () => this.endTurn();
     $('#btn-log').onclick = () => { const lp = $('#logpanel'); lp.classList.toggle('hidden'); if (!lp.classList.contains('hidden')) this.renderLog(); };
     $('#logpanel .close').onclick = () => $('#logpanel').classList.add('hidden');
-    $('#btn-home').onclick = () => this.view && this.board.focusIsland(this.view.players[this.me].island);
+    $('#btn-home').onclick = () => this.focusHome();
+    window.addEventListener('resize', () => { clearTimeout(this._insT); this._insT = setTimeout(() => this.updateInsets(), 150); });
     $('#btn-menu').onclick = () => this.app.gameMenu();
     $('#mode-cancel').onclick = () => { this.clearMode(); SND.play('click'); };
     $('#mode-ok').onclick = () => this.modeOk();
@@ -362,12 +364,12 @@
 
   // ------------------------------------------------------------------ kipler (çok adımlı işlemler)
   GameUI.prototype.setMode = function (m) {
-    this.mode = m; this.closeRadial(); $('#modebar').classList.remove('hidden'); $('#mode-text').textContent = m.text; $('#mode-ok').classList.toggle('hidden', !m.ok);
+    this.mode = m; this.closeRadial(); $('#modebar').classList.remove('hidden'); document.body.classList.toggle('aiming', !!m); $('#mode-text').textContent = m.text; $('#mode-ok').classList.toggle('hidden', !m.ok);
     this.board.hl = m.hl || {}; this.board.highlightShip = m.hs || null; this.board.pending = m.placed ? m.placed.map(b => ({ type: b.type, cell: b.cell, color: this.myColor() })) : [];
     this.renderInventory(); this.renderHand();
   };
   GameUI.prototype.clearMode = function () {
-    this.mode = null; $('#modebar').classList.add('hidden'); if (this.board) { this.board.hl = {}; this.board.highlightShip = null; this.board.pending = []; this.board.ghost = null; this.board.selShip = null; }
+    this.mode = null; $('#modebar').classList.add('hidden'); document.body.classList.remove('aiming'); if (this.board) { this.board.hl = {}; this.board.highlightShip = null; this.board.pending = []; this.board.ghost = null; this.board.selShip = null; }
     if (this.view) { this.renderInventory(); this.renderHand(); }
   };
   GameUI.prototype.modeOk = function () { if (this.mode && this.mode.okFn) this.mode.okFn(); };
@@ -478,6 +480,18 @@
   };
 
   // ------------------------------------------------------------------ kart: inceleme / sürükleme / hedef
+  // ------------------------------------------------------------------ paneller ve kamera: ada panellerin altında kalmasın
+  GameUI.prototype.updateInsets = function () {
+    if (!this.board) return; const cv = $('#board').getBoundingClientRect(); const R_ = e => e && !e.classList.contains('hidden') && e.offsetParent !== null ? e.getBoundingClientRect() : null;
+    const pl = R_($('#players')), tr = R_($('#tray')), adv = $('#advisor'), ab = adv && adv.classList.contains('open') ? R_(adv) : null;
+    // alt sınır: raf, rafın üstüne taşan el kartları ve deste (kart seçiliyken 40px daha yükselir)
+    let low = tr ? tr.top : cv.bottom; document.querySelectorAll('#hand .hand-card, #deck .dcard').forEach(e => { const r = e.getBoundingClientRect(); if (r.height) low = Math.min(low, r.top); });
+    const mb = R_($('#modebar')); const topEdge = Math.max(pl ? pl.bottom : cv.top, mb ? mb.bottom : cv.top);
+    const ins = { t: Math.max(0, topEdge - cv.top) + 6, b: Math.max(0, cv.bottom - low) + 10 + (this.mode && this.mode.card && innerHeight > 560 ? 40 : 0), l: 0, r: 0 };
+    if (ab) { const wide = ab.width < cv.width * 0.5; if (wide) ins.l = ab.right - cv.left + 8; else ins.t = Math.max(ins.t, ab.bottom - cv.top + 6); }
+    this.board.setInsets(ins);
+  };
+  GameUI.prototype.focusHome = function () { if (!this.view || !this.board) return; this.updateInsets(); this.board.fitIsland(this.view.players[this.me].island); };
   // ------------------------------------------------------------------ Kaptanın Danışmanı
   GameUI.prototype.renderAdvisor = function () {
     const box = $('#advisor'); if (!box) return;
@@ -489,7 +503,7 @@
     box.classList.toggle('mine', mine);
     if (!this._advBound) {
       this._advBound = true;
-      $('#adv-head').onclick = () => { const open = !box.classList.contains('open'); box.classList.toggle('open', open); try { localStorage.setItem('issiz-danisman', open ? '1' : '0'); } catch (e) { } };
+      $('#adv-head').onclick = () => { const open = !box.classList.contains('open'); box.classList.toggle('open', open); try { localStorage.setItem('issiz-danisman', open ? '1' : '0'); } catch (e) { } setTimeout(() => this.focusHome(), 30); };
     }
     // Tur başında: masaüstünde kullanıcı kapatmadıysa açık; dar ekranda kapalı başlar, düğme parlar
     const key = v.turn.n + ':' + v.turn.p;
@@ -497,7 +511,7 @@
       this._advTurn = key;
       let pref = null; try { pref = localStorage.getItem('issiz-danisman'); } catch (e) { }
       const small = window.innerHeight < 560 || window.innerWidth < 760;
-      box.classList.toggle('open', mine && (pref === '1' || (pref == null && !small)));
+      box.classList.toggle('open', mine && pref === '1' && !small);
       if (mine) { box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse'); }
     }
     $('#adv-short').textContent = res.short;
@@ -527,7 +541,8 @@
   };
   GameUI.prototype.zoomCard = function (k) {
     const why = this.cardUseReason(k);
-    this.app.modal(R.CARDS[k].name, `<div class="zoom-card">${Art.cardFace(k)}</div><p class="note" style="text-align:center">${why ? '⚠ ' + why : 'Kullanmak için kartı tutup haritadaki uygun hedefe sürükle.'}</p>`);
+    this.app.modal(R.CARDS[k].name, `<div class="zoom-card">${Art.cardFace(k)}</div><p class="note" style="text-align:center">${why ? '⚠ ' + why : 'Kartı elinden yukarı çekip bırak ya da aşağıdaki düğmeye bas; sonra haritada ışıklanan yerlerden birine dokun.'}</p>${why ? '' : '<div class="row" style="justify-content:center"><button class="plaque main" id="zoom-use"><span>Kartı Kullan</span></button></div>'}`);
+    const b = document.getElementById('zoom-use'); if (b) b.onclick = () => { this.app.closeModal(); this.aimCard(k); };
   };
   GameUI.prototype.cardTargets = function (k) {
     const v = this.view, me = this.me, p = v.players[me]; const cells = {}, ships = {};
@@ -565,6 +580,7 @@
     if (why) this.toast(why, 'err');
     const spec = why ? { cells: {}, ships: {}, resolve: () => null } : this.cardTargets(k);
     if (!why && !Object.keys(spec.cells).length && !Object.keys(spec.ships).length) this.toast(R.CARDS[k].name + ': şu an uygun hedef yok.', 'err');
+    else if (!why && innerHeight > 560) this.toast('Kartı yukarıda bırak, sonra ışıklı alanlardan birine dokun.');
     this.board.hl = spec.cells; this.board.highlightShip = spec.ships;
     const r0 = node.getBoundingClientRect();
     const d = el('div', 'drag-card', Art.cardFace(k)); $('#drag-layer').appendChild(d);
@@ -576,21 +592,36 @@
     return {
       move: (x, y) => place(x, y),
       drop: (x, y) => {
-        self.dragging = false; const r = $('#board').getBoundingClientRect(); const sx = x - r.left, sy = y - r.top;
+        self.dragging = false;
         const over = el => { const rr = el.getBoundingClientRect(); return x >= rr.left && x <= rr.right && y >= rr.top && y <= rr.bottom; };
-        let res = null;
-        if (!why && !over($('#tray')) && !over($('#players'))) res = spec.resolve(self.board.cellAt(sx, sy), self.board.shipAtScreen(sx, sy));
         self.board.hl = {}; self.board.highlightShip = null;
         const back = () => { d.classList.add('returning'); d.style.left = r0.left + 'px'; d.style.top = r0.top + 'px'; d.style.transform = 'rotate(0)'; setTimeout(() => { d.remove(); self.hiddenCard = null; node.style.visibility = ''; self.renderHand(); }, 360); };
-        if (!res) { back(); if (!why && !over($('#tray'))) self.toast('Kartı ışıklı hedeflerden birine bırak.', 'err'); return; }
-        if (res.mode) { back(); self.pendingCard = k; setTimeout(() => res.mode(), 380); return; }
-        const action = { type: 'card', card: k, params: res.params };
-        const err = R.test(self.view, self.me, action);
-        if (err) { back(); self.toast(err, 'err'); return; }
-        d.style.transition = 'transform .3s, opacity .3s'; d.style.transform = 'scale(1.3)'; d.style.opacity = '0';
-        self.send(action).then(rr => { d.remove(); self.hiddenCard = null; node.style.visibility = ''; self.renderHand(); });
+        back();
+        // Kart rafın üstüne geri bırakıldıysa vazgeçilmiştir; yukarı çekildiyse kart hazırda tutulur ve hedef seçilir
+        if (why || over($('#tray'))) return;
+        setTimeout(() => self.aimCard(k), 200);
       }
     };
+  };
+  // Kart hazırda: kullanılabileceği alanlar ışıklanır, oyuncu dokunarak seçer
+  GameUI.prototype.aimCard = function (k) {
+    const why = this.cardUseReason(k); if (why) { this.toast(why, 'err'); return; }
+    const spec = this.cardTargets(k); const c = R.CARDS[k];
+    if (!Object.keys(spec.cells).length && !Object.keys(spec.ships).length) { this.toast(c.name + ': şu an uygun hedef yok.', 'err'); return; }
+    const own = R.MAP.land[this.view.players[this.me].island];
+    const onlyMine = Object.keys(spec.cells).every(x => own.includes(+x)) && !Object.keys(spec.ships).some(id => { const sh = this.view.ships.find(q => q.id === +id); return sh && sh.owner !== this.me; });
+    SND.play('cardSlide');
+    const frame = () => { if (onlyMine) this.focusHome(); else { this.updateInsets(); this.board.fitAll(); } };
+    this.setMode({ kind: 'aim', card: k, text: c.name + ': kullanacağın yeri seç — ışıklı alanlardan birine dokun.', hl: spec.cells, hs: spec.ships,
+      tap: (cell, ship) => {
+        const res = spec.resolve(cell, ship); if (!res) { this.toast('Işıklı alanlardan birine dokun ya da “İptal”e bas.', 'err'); return; }
+        this.clearMode();
+        if (res.mode) { this.pendingCard = k; res.mode(); return; }
+        const action = { type: 'card', card: k, params: res.params }; const err = R.test(this.view, this.me, action);
+        if (err) { this.toast(err, 'err'); return; }
+        this.send(action);
+      } });
+    setTimeout(frame, 320);
   };
   GameUI.prototype.useToken = function (tk) {
     if (!this.myTurn()) return this.toast('Ödül hakkını kendi turunda kullanabilirsin.', 'err');

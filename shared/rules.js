@@ -165,12 +165,15 @@
   function createGame(opts) {
     const n = opts.players.length; if (n < 2 || n > 4) throw new Error('Oyuncu sayısı 2-4 olmalı');
     const seats = SEATS[n];
+    // Her kaptanın adası seçtiği renge (topluluğa) göre belirlenir: Kızıl → Kuzey, Safir → Doğu, Altın → Güney, Zümrüt → Batı.
+    const facs = opts.players.map((p, i) => p.faction != null ? p.faction : i);
+    const byColor = new Set(facs).size === n && facs.every(f => f >= 0 && f < 4);
     const state = {
       v: 2, version: 0, rng: (opts.seed >>> 0) || 12345, nextId: 1,
       players: opts.players.map((p, i) => ({
         idx: i, id: p.id || ('p' + i), name: (p.name || ('Kaptan ' + (i + 1))).slice(0, 20),
         faction: p.faction != null ? p.faction : i, portrait: p.portrait != null ? p.portrait : i, banner: p.banner != null ? p.banner : i,
-        island: seats[i], isAI: !!p.isAI, score: 0, stage: 1, hand: [], tokens: [], penaltySkip: 0,
+        island: byColor ? facs[i] : seats[i], isAI: !!p.isAI, score: 0, stage: 1, hand: [], tokens: [], penaltySkip: 0,
         fx: { buildBlocked: 0, roadBlocked: 0, blockType: null, blockTypeT: 0, storm: 0, cardBlocked: 0, bonusAction: 0, endBonus: 0, guard: 0, limanGen: false },
         stats: { yapi: 0, gemi: 0, basariliSaldiri: 0, batirilan: 0, kart: 0, kaybedilen: 0, bonus: 0, odul: 0, ceza: 0 }, firsts: {},
       })),

@@ -725,3 +725,12 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 15px; }
 @media (orientation: portrait) and (max-width: 760px) { .menu-vignette::after { background: radial-gradient(ellipse 90vw 30vh at 50% 38%, rgba(6,3,2,.6), transparent 100%); } }
 @media (max-height: 560px) and (orientation: landscape) { .menu-vignette::after { background: radial-gradient(ellipse 380px 200px at calc(max(4vw, var(--safe-l)) + min(260px, 46vw)) 25%, rgba(6,3,2,.55), transparent 100%); } }
 @media (min-height: 561px) and (min-width: 761px) { .menu-content { overflow: visible; isolation: auto; } }
+.factions button .fisl { display: block; font-size: 10px; opacity: .85; font-weight: 400; letter-spacing: .02em; margin-top: 1px; }
+/* Hedef seçerken: ada için yer aç */
+body.aiming #advisor { display: none; }
+body.aiming #hand .hand-card { transition: transform .25s; }
+@media (max-height: 560px) {
+  body.aiming #hand { transform: translateY(46%) scale(.8); transform-origin: 50% 100%; transition: transform .25s; }
+  body.aiming #goals { display: none; }
+  .modebar { font-size: 12px; padding: 4px 8px; }
+}

@@ -84,3 +84,7 @@ Fiziksel kural kitapçığı yalnızca "başarıda" ve "olumsuz olayda" çekildi
 Kurallara uyan yapay zekâlar arasında 36 oyun oynatıldı. Kazanan kaptanın kendi turu ortalaması: 2 oyunculuda **8,9**, 3 oyunculuda **8,6**, 4 oyunculuda **8,2**. İlk sürümde bu değer 6 civarındaydı; fiziksel kartlar ve Ceza kartları oyunu uzattı.
 
 Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0,3). Bunun nedeni hem puan dengesi hem de yapay zekânın, rakibin elindeki Güçlü Savunma'yı göremediği için temkinli oynaması.
+
+## Ada seçimi ve kart kullanımı (güncelleme)
+- Her kaptanın adası seçtiği renge (topluluğa) göre belirlenir: Kızıl Yelken → Kuzey Adası, Safir Muhafızları → Doğu Adası, Altın Pusula → Güney Adası, Zümrüt Birliği → Batı Adası. Renkler oyuncular arasında benzersizdir.
+- Kart kullanımı iki adımlıdır: kart elden yukarı çekilip bırakılır (ya da incelemede “Kartı Kullan”a basılır), kullanılabileceği alanlar ışıklanır, oyuncu hedefe dokunur. Rafa geri bırakılan kart veya “İptal” hiçbir hak harcamaz.

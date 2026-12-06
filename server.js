@@ -230,7 +230,8 @@ async function api(req, res, url) {
 }
 
 // ------------------------------------------------------------ statik dosyalar
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+const BUILD = Date.now().toString(36); // her sunucu başlatılışında (her yeni yayında) değişir
 function serveStatic(req, res, url) {
   let p = decodeURIComponent(url.pathname);
   let base = path.join(__dirname, 'public');
@@ -241,7 +242,18 @@ function serveStatic(req, res, url) {
   fs.stat(file, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Bulunamadı'); }
     const ext = path.extname(file);
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600' });
+    // Her yeni sürümde tarayıcı güncel dosyayı alsın: sayfa her açılışta, diğer dosyalar ETag ile doğrulanır
+    if (ext === '.html') {
+      fs.readFile(file, 'utf8', (e2, html) => {
+        if (e2) { res.writeHead(500); return res.end(); }
+        html = html.replace(/(href|src)="((?:css|js|shared|assets)\/[^"?]+)"/g, (m, a, u) => `${a}="${u}?v=${BUILD}"`);
+        res.writeHead(200, { 'Content-Type': MIME[ext], 'Cache-Control': 'no-cache, no-store, must-revalidate' }); res.end(html);
+      });
+      return;
+    }
+    const tag = '"' + st.size.toString(36) + '-' + Math.floor(st.mtimeMs).toString(36) + '"';
+    if (req.headers['if-none-match'] === tag) { res.writeHead(304, { ETag: tag, 'Cache-Control': 'no-cache' }); return res.end(); }
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: tag });
     fs.createReadStream(file).pipe(res);
   });
 }

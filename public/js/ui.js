@@ -171,17 +171,18 @@
     const key = hand.join(',') + '|' + (this.mode && this.mode.card || '') + '|' + (this.hiddenCard || '') + '|' + (this.myTurn() ? hand.map(k => this.cardUseReason(k) || !this.hasTargets(k) ? 0 : 1).join('') + ':' + this.view.version : '-');
     if (box.dataset.k === key) return; box.dataset.k = key; box.innerHTML = '';
     const n = hand.length, W = box.clientWidth || 400, cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-w')) || 112;
-    const spread = Math.min(cw * 0.92, (W - cw) / Math.max(1, n - 1));
+    const small = innerHeight < 500 || innerWidth < 600;
+    const spread = small ? Math.min(cw + 8, (W - cw) / Math.max(1, n - 1)) : Math.min(cw * 0.92, (W - cw) / Math.max(1, n - 1));
     hand.forEach((k, i) => {
       const d = el('div', 'hand-card'); d.dataset.card = k;
       if (this.myTurn()) d.classList.add(this.cardUseReason(k) || !this.hasTargets(k) ? 'cant' : 'can');
       d.innerHTML = Art.cardFace(k);
-      const off = (i - (n - 1) / 2), ang = off * 5, x = off * spread, y = Math.abs(off) * 6;
+      const off = (i - (n - 1) / 2), ang = small ? 0 : off * 5, x = off * spread, y = small ? 0 : Math.abs(off) * 6;
       d.style.transform = `translate(calc(-50% + ${x}px), ${y}px) rotate(${ang}deg)`; d.dataset.base = d.style.transform;
       if (this.mode && this.mode.card === k) { d.style.transform += ' translateY(-40px) scale(1.05)'; d.style.boxShadow = '0 0 24px #ffd27a'; }
       if (this.hiddenCard === k) d.style.visibility = 'hidden';
       d.addEventListener('pointerdown', e => this.cardDown(e, k, d));
-      d.addEventListener('pointerenter', () => { if (!this.dragging) { d.classList.add('lift'); d.style.transform = d.dataset.base + ' translateY(-26px) scale(1.06)'; } });
+      d.addEventListener('pointerenter', ev => { if (ev.pointerType === 'touch') return; if (!this.dragging) { d.classList.add('lift'); d.style.transform = d.dataset.base + ' translateY(-26px) scale(1.06)'; } });
       d.addEventListener('pointerleave', () => { if (!this.dragging && !(this.mode && this.mode.card === k)) { d.classList.remove('lift'); d.style.transform = d.dataset.base; } });
       box.appendChild(d);
     });
@@ -588,8 +589,17 @@
       if (drag) drag.move(ev.clientX, ev.clientY);
     };
     const up = ev => { document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
-      if (drag) drag.drop(ev.clientX, ev.clientY); else this.zoomCard(k); };
+      if (drag) drag.drop(ev.clientX, ev.clientY); else if (innerHeight < 500 || innerWidth < 600 || ev.pointerType === 'touch') this.handSheet(k); else this.zoomCard(k); };
     document.addEventListener('pointermove', mv); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+  };
+  // Telefon: eldeki bütün kartlar büyük açılır, her birinin kendi “Kullan” düğmesi vardır (yanlış karta dokunma olmaz)
+  GameUI.prototype.handSheet = function (focusKey) {
+    const hand = this.view.players[this.me].hand.slice(); if (!hand.length) return;
+    const items = hand.map(k => { const why = this.cardUseReason(k) || (this.hasTargets(k) ? null : R.CARDS[k].name + ': şu an uygun hedef yok.');
+      return `<div class="hs-item${k === focusKey ? ' focus' : ''}" data-k="${k}"><div class="hs-card">${Art.cardFace(k)}</div>${why ? `<div class="hs-why">${esc(why)}</div>` : `<button class="plaque sm hs-use" data-k="${k}"><span>Kullan</span></button>`}</div>`; }).join('');
+    this.app.modal('Elindeki kartlar', `<div class="hand-sheet">${items}</div><p class="note" style="text-align:center;margin:6px 0 0">Kullanmak istediğin kartın altındaki <b>Kullan</b>’a bas; sonra haritada parlayan yere dokun.</p>`);
+    document.querySelectorAll('.hs-use').forEach(b => b.onclick = () => { this.app.closeModal(); this.aimCard(b.dataset.k); });
+    const f = document.querySelector('.hs-item.focus'); if (f) f.scrollIntoView({ inline: 'center', block: 'nearest' });
   };
   GameUI.prototype.zoomCard = function (k) {
     const why = this.cardUseReason(k);

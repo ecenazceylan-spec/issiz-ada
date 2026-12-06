@@ -876,3 +876,13 @@ body.aiming #hand .hand-card { transition: transform .25s; }
 }
 @media (orientation: portrait) and (max-width: 600px) { .guide { max-width: 78vw !important; } }
 @media (max-height: 500px) and (orientation: landscape) { .goals { top: calc(4px + var(--safe-t)) !important; bottom: auto !important; right: calc(4px + var(--safe-r)) !important; } }
+/* Telefon: elindeki kartlar büyük açılır */
+.hand-sheet { display: flex; gap: 14px; overflow-x: auto; padding: 6px 4px 10px; justify-content: safe center; -webkit-overflow-scrolling: touch; }
+.hs-item { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; width: 132px; }
+.hs-card { position: relative; width: 132px; height: 198px; --card-w: 132px; }
+.hs-item.focus .hs-card .cf-wrap img { filter: drop-shadow(0 0 2px #fff3c8) drop-shadow(0 0 12px rgba(255,205,100,.9)) drop-shadow(0 6px 8px rgba(0,0,0,.5)); }
+.hs-why { font-size: 11px; color: #7a2a1f; text-align: center; line-height: 1.25; min-height: 30px; }
+.hs-use { min-width: 110px; }
+@media (max-height: 460px) { .hs-item { width: 104px; } .hs-card { width: 104px; height: 156px; --card-w: 104px; } .hand-sheet { gap: 10px; } .hs-why { font-size: 10px; } }
+@media (max-height: 460px) and (orientation: landscape) { :root { --card-w: 60px; } .hand { left: calc(232px + var(--safe-l)); } }
+.hs-use { min-width: 124px; padding-left: 22px !important; padding-right: 22px !important; }

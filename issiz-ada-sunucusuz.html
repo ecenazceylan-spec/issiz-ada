@@ -3333,7 +3333,8 @@ body.aiming #hand .hand-card { transition: transform .25s; }
   GameUI.prototype.renderBell = function () {
     const b = $('#bell'), v = this.view, t = v.turn, p = v.players[this.me]; b.disabled = !this.myTurn(); b.classList.toggle('ready', this.myTurn() && t.actions <= 0); this.checkChoice();
     // Hamle hakkı bittiğinde ne yapılacağını açıkça söyle
-    let hint = $('#turn-hint'); if (!hint) { hint = el('div', 'turn-hint hidden'); $('#hud').appendChild(hint); }
+    let hint = $('#turn-hint'); if (!hint) { hint = el('div', 'turn-hint hidden'); hint.id = 'turn-hint'; $('#hud').appendChild(hint); }
+    document.querySelectorAll('.turn-hint').forEach(h => { if (h !== hint) h.remove(); });
     const canDraw = !t.drawn && !t.cardUsed && !(v.choice && v.choice.p === this.me);
     const freeCard = p.hand.some(k => R.CARDS[k].free && !this.cardUseReason(k));
     const done = this.myTurn() && t.actions <= 0 && !p.tokens.length && !freeCard && v.winner == null;

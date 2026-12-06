@@ -40,8 +40,8 @@
   function refreshContinue() { const has = NET.LocalGame.saved() || (NET.OnlineGame.available() && NET.OnlineGame.saved()); $('#btn-devam').classList.toggle('hidden', !has); }
   $('#menu-nav').addEventListener('click', e => {
     const b = e.target.closest('[data-go]'); if (!b) return; SND.play('click'); const go = b.dataset.go;
-    if (go === 'yz') setup('yz');
-    else if (go === 'cevrimici' || go === 'oda-olustur' || go === 'katil') online(go);
+    if (go === 'yz') firstTutorial(() => setup('yz'));
+    else if (go === 'cevrimici' || go === 'oda-olustur' || go === 'katil') firstTutorial(() => online(go));
     else if (go === 'kitap') openBook(false);
     else if (go === 'ayarlar') settings();
     else if (go === 'egitim') startTutorial();
@@ -241,7 +241,7 @@
       { t: 'Puan Sistemi', h: `<table><tr><th>Yapı veya işlem</th><th>Puan</th></tr><tr><td>Ev</td><td>+${P.ev}</td></tr><tr><td>Yol</td><td>+${P.yol}</td></tr><tr><td>Liman</td><td>+${P.liman}</td></tr><tr><td>Tersane</td><td>+${P.tersane}</td></tr><tr><td>Gemi üretimi</td><td>+${P.gemi}</td></tr><tr><td>Aşama geçişi</td><td>+${P.asama}</td></tr><tr><td>Rakip gemiyi batırma</td><td>+${P.batirma}</td></tr><tr><td>Kendi gemisini kaybetme</td><td>${P.kayip}</td></tr></table><p>Savunma yapmak tek başına puan kazandırmaz. <b>Başarısız saldırı</b> yapan kaptan bir sonraki turunda temel hamle hakkını kaybeder; saldırıya uğramak ceza oluşturmaz.</p>` },
       { t: 'Üç Gelişim Aşaması', h: `<h3>I · ${R.STAGE_NAMES[1]}</h3><p>Ev ve yol kur. Geçiş için: <b>2 ev, 2 yol</b>.</p><h3>II · ${R.STAGE_NAMES[2]}</h3><p>Liman, tersane ve gemi açılır; gemiler denize açılıp hareket edebilir. Geçiş için toplamda: <b>3 ev, 3 yol, 1 liman, 1 tersane, 1 gemi</b>.</p><h3>III · ${R.STAGE_NAMES[3]}</h3><p>Gemi saldırıları, liman baskınları, ablukalar ve yapı sabotajları açılır.</p><p>Her kaptanın aşaması kendine özeldir; biri ilerleyince diğerleri otomatik ilerlemez. Aşama geçişi +2 puan verir ve yalnızca bir kez gerçekleşir.</p>` },
       { t: 'Kaptanın Danışmanı', h: `<p>Sıra sana geldiğinde ekranın sol üstünde <b>Danışman</b> açılır. Sana şunları söyler:</p><ul><li>Bu tur kaç temel hamle hakkın, kart çekme ve kart oynama hakkın kaldığı,</li><li>Bölüm hedefine ya da zafere ulaşmak için neyin eksik olduğu,</li><li>Önerilen hamle, sonucu ve nasıl yapılacağı,</li><li>Şu an yapabileceğin her hamle ve sonucunda ne olacağı (puan, hedef, risk),</li><li>Yapamadığın hamleler ve nedeni.</li></ul><p>Riskli hamleler (ör. savunulabilecek saldırılar) kırmızı çizgiyle işaretlenir. Danışman yalnızca senin görebildiğin bilgileri kullanır; rakiplerin elini bilmez. Başlığa dokunarak küçültebilir, Ayarlar'dan tamamen kapatabilirsin.</p>` },
-      { t: 'Ödül ve Ceza Kartları', h: `<p><b>Ödül kartı</b> bir aşama geçişinde Ödül destesinden çekilir ve hemen uygulanır; elde tutulmaz. Ek yapı, ek gemi gibi haklar masada altın mühür olarak görünür ve ana hamle harcamaz; o tur sonunda kullanılmazsa kaybolur.</p><p><b>Ceza kartı</b> başarısız saldırı yapan kaptana çekilir ve hemen uygulanır (ayrıca bir sonraki turda bir temel hamle kaybedilir).</p><p>Ödül destesi 12 kart (6 tür × 2), Ceza destesi 6 kart (6 tür × 1).</p>` },
+      { t: 'Ödül ve Ceza Kartları', h: `<p><b>Ödül kartı yalnızca iki durumda kazanılır:</b></p><ul><li><b>Aşama geçişinde:</b> bir sonraki bölüme geçen kaptan Ödül destesinden 1 kart çeker.</li><li><b>Başarılı savunmada:</b> sana yapılan bir saldırıyı (Güçlü Savunma, Kıyı Savunması, Filo Koruması ya da Koruma Kalkanı ile) savunduğunda 1 Ödül kartı kazanırsın.</li></ul><p>Ödül kartı hemen uygulanır; elde tutulmaz. Ek yapı, ek gemi gibi haklar masada altın mühür olarak görünür ve ana hamle harcamaz. Kendi turunda kazandığın hak o tur sonunda, savunmayla kazandığın hak ise <b>bir sonraki turunun</b> sonunda kaybolur.</p><p><b>Ceza kartı</b>, savunulan bir saldırıyı yapan kaptana, yani karşı tarafa verilir ve hemen uygulanır. Ayrıca o kaptan bir sonraki turunda temel hamle hakkını kaybeder.</p><p>Ödül destesi 12 kart (6 tür × 2), Ceza destesi 6 kart (6 tür × 1).</p>` },
       { t: 'Ödül Destesi', h: R.DECKS.odul.map(cardList).join('') },
       { t: 'Ceza Destesi', h: R.DECKS.ceza.map(cardList).join('') },
       { t: 'Kart Çekme', h: `<p>Destenin en üstteki kartını parmağınla ya da farenle tut ve <b>kendine doğru çek</b>. Yeterince çekmeden bırakırsan kart desteye geri döner ve hakkın harcanmaz.</p><p>Kart desteden ayrılınca ekranın ortasında döner, ön yüzü ortaya çıkar ve eline yerleşir.</p><ul><li>Elinde en fazla <b>${R.HAND_LIMIT}</b> kart olabilir; doluysa önce bırakacağın kartı seçersin.</li><li>Aynı isimli karttan iki tane bulunduramazsın.</li><li>Yalnızca bulunduğun aşamanın destesinden kart çekersin.</li><li>Elinden bıraktığın kartın aynısı o çekişte gelmez.</li><li><b>Tepki kartları</b> (Güçlü Savunma, İnşaat Sabotajı) oynanmaz; gereken an gelince kendiliğinden kullanılır.</li><li><b>Hamlesiz kartlar</b> (Hızlı İnşaat, Hızlı Gemi Üretimi) ana hamleni harcamaz. Bir turda yine de yalnızca bir strateji kartı kullanılır.</li><li>Rakipler yalnızca kart sayını görür, içeriğini göremez.</li></ul>` },
@@ -261,7 +261,7 @@
   function renderBook(dir) {
     const ps = pages(), single = bookSingle(); $('#book').classList.toggle('single', single);
     document.documentElement.style.setProperty('--book-fs', app.settings.bookFs + 'px');
-    const show = (node, i) => { if (i >= ps.length) { node.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;opacity:.5"><img src="assets/logo.png" style="width:60%"></div>'; return; } node.innerHTML = `<h2>${ps[i].t}</h2>${ps[i].h}<div class="pnum">${i + 1}</div>`; node.scrollTop = 0; };
+    const show = (node, i) => { if (i >= ps.length) { node.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;opacity:.5"><img src="assets/logo.png" style="width:60%"></div>'; return; } node.innerHTML = `<div class="pcontent"><h2>${ps[i].t}</h2>${ps[i].h}</div><div class="pnum">— ${i + 1} —</div>`; node.scrollTop = 0; };
     const L = $('#page-left'), Rp = $('#page-right'), f = $('#page-flip');
     clearTimeout(renderBook.t); f.getAnimations().forEach(x => x.cancel()); f.className = 'flipper hidden'; f.innerHTML = ''; L.classList.remove('under-shadow'); Rp.classList.remove('under-shadow');
     if (dir && !single) {
@@ -307,7 +307,14 @@
   app.openBook = openBook;
 
   // ------------------------------------------------------------ UYGULAMALI EĞİTİM
-  function startTutorial() {
+  // İlk oyundan önce eğitim: oyuncu isterse “Eğitimi Geç” ile doğrudan seçtiği oyuna geçer
+  function firstTutorial(next) { if (app.settings.tutorialDone) return next(); startTutorial(next); }
+  app.finishTutorial = function (done) {
+    app.settings.tutorialDone = true; app.saveSettings(); if (app.tutorial) app.tutorial.end(); app.tutorial = null;
+    const next = app.afterTutorial; app.afterTutorial = null; app.toMenu(); if (next) setTimeout(next, 60);
+  };
+  function startTutorial(next) {
+    app.afterTutorial = typeof next === 'function' ? next : null;
     const p = profile();
     const ctrl = new NET.LocalGame({ tutorial: true, players: [{ name: p.name || 'Çırak Kaptan', portrait: p.portrait, faction: p.faction, banner: p.banner }, { name: 'Gölge Kaptan', faction: (p.faction + 2) % 4, portrait: 6, banner: (p.faction + 2) % 4, isAI: true }], aiDelay: 500 });
     // Eğitim rakibi pasif: yalnızca turu geçirir. Eğitimdeki işlemler kaydedilmez.
@@ -326,7 +333,7 @@
     const myShip = () => st().ships.find(s => s.owner === 0);
     const force = fn => { fn(st()); ctrl.emit([]); };
     this.steps = [
-      { t: 'Hoş geldin kaptan! Ben Kaptan Rüzgâr. Burası <b>senin adan</b>. Ortadaki Issız Ada kimsenin değildir, gemiler onun üzerinden geçemez.', next: true, focus: true },
+      { t: 'Hoş geldin kaptan! Ben Kaptan Rüzgâr. Oyuna başlamadan önce sana kısaca nasıl oynandığını göstereceğim. İstersen aşağıdaki <b>“Eğitimi Geç”</b> düğmesiyle doğrudan oyuna geçebilirsin.<br>Burası <b>senin adan</b>. Ortadaki Issız Ada kimsenin değildir, gemiler onun üzerinden geçemez.', next: true, focus: true },
       { t: 'Her turda <b>bir temel hamle</b> yaparsın. Masadaki <b>Ev</b> minyatürünü tut ve adana sürükle. Uygun alanlar altın renkle parlar.', arrow: at('.mini[data-type="ev"]'), until: a => a.type === 'build' && a.kind === 'ev' },
       { t: 'Harika! İlk evin yükseldi ve <b>+2 puan</b> kazandın. Puanın üstteki kaptan panelinde görünür.', arrow: at('.pl.me .score'), next: true },
       { t: 'Bu tur temel hamleni yaptın. Turu bitirmek için <b>gemi çanına</b> dokun.', arrow: at('#bell'), until: a => a.type === 'endTurn' },
@@ -345,12 +352,13 @@
       { t: 'Limandaki <b>gemine dokun</b> ve <b>Denize Aç</b>’ı seç, sonra ışıklı deniz alanlarından birine dokun.', arrow: cellAt(() => { const s = myShip(); if (!s) return null; const pt = st().structures.find(x => x.id === s.inPort); return pt ? pt.cell : s.cell; }), until: a => a.type === 'launch' },
       { t: 'Gemin denizde! Turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn', after: () => force(s => { s.players[0].stage = 3; const sh = s.ships.find(x => x.owner === 0); const free = R.neighbors(sh.cell).find(n => R.isSea(n) && !R.shipAt(s, n)); s.players[1].hand = []; s.ships.push({ id: s.nextId++, owner: 1, hp: 1, cell: free, inPort: null, shield: 0, frozen: 0, slow: 0, safe: 0, mustRetreat: false, retreatTurn: 0, blockading: null }); }) },
       { t: 'Eğitim için filon <b>3. aşamaya</b> taşındı ve yanına hasarlı bir <b>rakip gemi</b> geldi. Gemine dokun, <b>Saldırı</b>’yı seç ve rakip gemiyi hedefle. Gemiler 2 dayanıklılığa sahiptir; batırmak +2 puan kazandırır.', arrow: cellAt(() => myShip() && myShip().cell), until: a => a.type === 'attack' },
-      { t: 'Top ateşi! Gemi battı. <b>Savunma</b> kartları (Güçlü Savunma, Filo Koruması, Kıyı Savunması) gemilerini ve yapılarını korur: korunan hedefe saldıran kaptan bir sonraki turunda temel hamle hakkını kaybeder ve bir <b>Ceza kartı</b> çeker. Gemiler hareket ederken en fazla <b>2 altıgen</b> gider; rakip kıyısına giren gemi bir sonraki turunda geri çekilmelidir.', next: true },
-      { t: '<b>Zafer koşulu:</b> aynı anda en az 3 ev, 3 yol, 1 liman, 1 tersane, 3 gemi ve 35 puan. Sağdaki görev göstergesi ilerlemeni gösterir. Eğitim burada bitiyor; bu eğitimdeki hamleler gerçek oyuna aktarılmaz. İyi rüzgârlar kaptan!', arrow: at('#goals'), next: true, last: true },
+      { t: 'Top ateşi! Gemi battı. <b>Savunma</b> kartları (Güçlü Savunma, Filo Koruması, Kıyı Savunması) gemilerini ve yapılarını korur: korunan hedefe saldıran kaptan bir sonraki turunda temel hamle hakkını kaybeder, savunan kaptan bir <b>Ödül kartı</b> kazanır, saldıran ise bir <b>Ceza kartı</b> çeker. Gemiler hareket ederken en fazla <b>2 altıgen</b> gider; rakip kıyısına giren gemi bir sonraki turunda geri çekilmelidir.', next: true },
+      { t: '<b>Zafer koşulu:</b> aynı anda en az 3 ev, 3 yol, 1 liman, 1 tersane, 3 gemi ve 35 puan. Sağdaki görev göstergesi ilerlemeni gösterir. Eğitim burada bitiyor; bu eğitimdeki hamleler gerçek oyuna aktarılmaz. “Eğitimi Bitir”e bastığında seçtiğin oyuna geçeceksin. İyi rüzgârlar kaptan!', arrow: at('#goals'), next: true, last: true },
     ];
     $('#guide').classList.remove('hidden', 'mini'); $('.guide-portrait').innerHTML = Art.portrait(2, 2);
     $('.guide-portrait').onclick = () => $('#guide').classList.toggle('mini'); $('.guide-portrait').title = 'Anlatımı küçült / aç';
-    $('#guide-skip').onclick = () => { this.end(); app.toMenu(); };
+    $('#guide-skip').textContent = app.afterTutorial ? 'Eğitimi Geç, Oyuna Başla ›' : 'Eğitimi Geç';
+    $('#guide-skip').onclick = () => app.finishTutorial(false);
     $('#guide-next').onclick = () => this.advance();
     this.show();
     this.timer = setInterval(() => this.place(), 200);
@@ -363,7 +371,7 @@
   Tutorial.prototype.place = function () { const s = this.steps[this.i]; const a = $('#guide-arrow'); const p = s && s.arrow ? s.arrow() : null; if (!p) { a.classList.add('hidden'); return; } a.classList.remove('hidden'); a.style.left = p.x + 'px'; a.style.top = p.y + 'px'; };
   Tutorial.prototype.advance = function () {
     const s = this.steps[this.i]; if (s.after) s.after();
-    if (s.last) { app.settings.tutorialDone = true; app.saveSettings(); this.end(); app.toMenu(); return; }
+    if (s.last) { app.finishTutorial(true); return; }
     this.i++; SND.play('reward'); this.show();
   };
   Tutorial.prototype.onAction = function (a) { const s = this.steps[this.i]; if (s && s.until && s.until(a)) setTimeout(() => this.advance(), a.type === 'card' || a.type === 'attack' ? 1500 : 500); };
@@ -403,6 +411,6 @@
   // ------------------------------------------------------------ başlangıç
   refreshContinue();
   const qp = new URLSearchParams(location.search); const room = qp.get('oda');
-  if (room) { history.replaceState(null, '', location.pathname); online('katil', room.toUpperCase()); }
+  if (room) { history.replaceState(null, '', location.pathname); firstTutorial(() => online('katil', room.toUpperCase())); }
   window.IssizApp = app;
 })();

@@ -88,3 +88,8 @@ Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0
 ## Ada seçimi ve kart kullanımı (güncelleme)
 - Her kaptanın adası seçtiği renge (topluluğa) göre belirlenir: Kızıl Yelken → Kuzey Adası, Safir Muhafızları → Doğu Adası, Altın Pusula → Güney Adası, Zümrüt Birliği → Batı Adası. Renkler oyuncular arasında benzersizdir.
 - Kart kullanımı iki adımlıdır: kart elden yukarı çekilip bırakılır (ya da incelemede “Kartı Kullan”a basılır), kullanılabileceği alanlar ışıklanır, oyuncu hedefe dokunur. Rafa geri bırakılan kart veya “İptal” hiçbir hak harcamaz.
+
+## Ödül ve Ceza kartları (güncelleme)
+- Ödül kartı yalnızca iki durumda kazanılır: aşama geçişinde ve bir saldırıyı başarıyla savunduğunda (savunan kaptan kazanır).
+- Ceza kartı, savunulan saldırıyı yapan kaptana (karşı tarafa) verilir; o kaptan ayrıca bir sonraki turunda temel hamlesini kaybeder.
+- Savunmayla kazanılan ödül hakları (ek yapı, ek gemi vb.) kaptanın bir sonraki kendi turunda kullanılır.

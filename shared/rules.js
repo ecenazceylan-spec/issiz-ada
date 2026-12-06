@@ -270,7 +270,7 @@
         const h = state.players[holder]; h.hand.splice(h.hand.indexOf('s2_insaat_sabotaji'), 1); discard(state, 's2_insaat_sabotaji'); h.stats.kart++;
         ev(state, { type: 'card', p: holder, card: 's2_insaat_sabotaji', params: { struct: s.id }, reactive: true });
         const def = defend(state, holder, pi, 'sabotaj', s);
-        if (def) { addLog(state, holder, h.name + ' İnşaat Sabotajı kullandı ama ' + p.name + ' savundu (' + def + ').', 'battle'); failAttack(state, holder, def); }
+        if (def) { addLog(state, holder, h.name + ' İnşaat Sabotajı kullandı ama ' + p.name + ' savundu (' + def + ').', 'battle'); failAttack(state, holder, def, pi); }
         else { s.pending = true; sabotaged = true; h.stats.basariliSaldiri++; addLog(state, holder, h.name + ', İnşaat Sabotajı ile ' + p.name + ' kaptanın yeni yapısının puanını bir tur geciktirdi.', 'battle'); }
       }
     }
@@ -327,11 +327,13 @@
     return null;
   }
   // Başarısız saldırı: bir sonraki turda temel hamle kaybı + Ceza kartı
-  function failAttack(state, pi, why) {
+  // Başarılı savunma: saldıran Ceza kartı çeker ve bir hamle kaybeder; savunan kaptan Ödül kartı kazanır
+  function failAttack(state, pi, why, defenderPi) {
     const p = state.players[pi]; p.penaltySkip = 1;
     addLog(state, pi, p.name + ' kaptanın saldırısı başarısız oldu (' + why + '). Bir sonraki turunda temel hamle hakkını kaybeder ve Ceza kartı çeker.', 'battle');
     ev(state, { type: 'blocked', p: pi, why });
     const c = drawFrom(state, 'ceza', []); if (c) applyCeza(state, pi, c);
+    if (defenderPi != null && defenderPi !== pi) { addLog(state, defenderPi, state.players[defenderPi].name + ' saldırıyı savunduğu için Ödül kartı kazandı.', 'reward'); drawReward(state, defenderPi); }
   }
   function applyCeza(state, pi, key) {
     const p = state.players[pi]; p.stats.ceza++;
@@ -349,15 +351,17 @@
   function drawReward(state, pi) {
     const p = state.players[pi]; const key = drawFrom(state, 'odul', []); if (!key) return;
     p.stats.odul++; ev(state, { type: 'odul', p: pi, card: key }); addLog(state, pi, p.name + ' Ödül kartı çekti: ' + CARDS[key].name + '.', 'reward');
-    const exp = state.turn.n;
+    const own = state.turn.p === pi; const exp = own ? state.turn.n : null; // sırası değilse: bir sonraki turunun sonuna kadar geçerli
+    const t0 = p.tokens.length;
     switch (key) {
       case 'o_hizli_yerlesim': p.tokens.push({ id: state.nextId++, kind: 'build', types: ['ev', 'yol'], src: key, expires: exp }); break;
       case 'o_liman_genisletme': p.fx.limanGen = true; break;
       case 'o_filo_destegi': p.tokens.push({ id: state.nextId++, kind: 'produce', src: key, expires: exp }); p.tokens.push({ id: state.nextId++, kind: 'move', src: key, expires: exp }); break;
       case 'o_ticaret_avantaji': p.tokens.push({ id: state.nextId++, kind: 'trade', src: key, expires: exp }); break;
-      case 'o_kesif_rotasi': startChoice(state, pi, p.stage, key); break;
+      case 'o_kesif_rotasi': if (state.choice) { addLog(state, pi, 'Keşif Rotası: bekleyen bir seçim olduğu için uygulanamadı.', 'info'); break; } startChoice(state, pi, p.stage, key); break;
       case 'o_koruma_kalkani': p.fx.guard = 2; break;
     }
+    if (!own) for (let i = t0; i < p.tokens.length; i++) p.tokens[i].pend = true; // kaptanın kendi turunda kullanılır
     discard(state, key);
   }
   function startChoice(state, pi, deckId, src) {
@@ -391,6 +395,7 @@
     t.drawn = false; t.cardUsed = false; t.lostAction = false; t.drawnAfterBase = false; t.drawnKey = null; t.usedAny = false;
     if (p.penaltySkip) { p.penaltySkip = 0; t.actions--; t.lostAction = true; addLog(state, t.p, p.name + ' başarısız saldırı cezası nedeniyle bir temel hamlesini kaybetti.', 'warn'); }
     t.baseUsed = t.actions <= 0;
+    p.tokens.forEach(k => { if (k.pend) { k.pend = false; k.expires = t.n; } });
     // İnşaat Sabotajı: bekleyen yapı puanları bu turda aktif olur
     state.structures.forEach(s => { if (s.owner === t.p && s.pending) { s.pending = false; if (!s.damaged) addScore(state, t.p, POINTS[s.type]); addLog(state, t.p, p.name + ' kaptanın ' + TYPE_NAME[s.type] + ' puanı aktif oldu.', 'info'); } });
     playerShips(state, t.p).forEach(s => { s.safe = 0; });
@@ -449,14 +454,14 @@
     const p = state.players[pi];
     ev(state, { type: 'attack', p: pi, ship: s.id, target: tg.id, from: s.cell, to: tg.cell });
     const def = defend(state, pi, tg.owner, 'deniz', tg);
-    if (def) { failAttack(state, pi, def); return; }
+    if (def) { failAttack(state, pi, def, tg.owner); return; }
     p.stats.basariliSaldiri++; addLog(state, pi, p.name + ', ' + state.players[tg.owner].name + ' kaptanın gemisine ateş açtı (1 hasar).', 'battle');
     damageShip(state, pi, tg, 1, label || 'top');
   }
   function sabotage(state, pi, st, bonus, label) {
     const p = state.players[pi];
     const def = defend(state, pi, st.owner, 'sabotaj', st);
-    if (def) { addLog(state, pi, state.players[st.owner].name + ' ' + label + ' girişimini savundu (' + def + ').', 'battle'); failAttack(state, pi, def); return; }
+    if (def) { addLog(state, pi, state.players[st.owner].name + ' ' + label + ' girişimini savundu (' + def + ').', 'battle'); failAttack(state, pi, def, st.owner); return; }
     damageStruct(state, st); p.stats.basariliSaldiri++;
     if (bonus) { addScore(state, pi, bonus); p.stats.bonus += bonus; }
     addLog(state, pi, p.name + ', ' + label + ' ile ' + state.players[st.owner].name + ' kaptanın ' + TYPE_NAME[st.type] + ' yapısına hasar verdi' + (bonus ? ' (+' + bonus + ')' : '') + '.', 'battle');

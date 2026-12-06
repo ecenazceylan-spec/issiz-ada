@@ -208,8 +208,9 @@
   };
 
   // ------------------------------------------------------------------ bildirimler
-  GameUI.prototype.toast = function (text, cls) { const t = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(text)); $('#toasts').appendChild(t); setTimeout(() => t.remove(), innerHeight < 500 ? 2600 : 4200); if (cls === 'err') SND.play('error'); };
-  GameUI.prototype.storyToast = function (e) { const p = this.view.players[e.p]; const t = el('div', 'toast story', `<b>${esc(p.name)} · ${R.FACTIONS[p.faction].name}</b>“${esc(e.text)}”`); $('#toasts').appendChild(t); setTimeout(() => t.remove(), 6000); };
+  GameUI.prototype.toast = function (text, cls) { const t = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(text)); if (innerHeight < 500 || innerWidth < 600) $('#toasts').innerHTML = ''; $('#toasts').appendChild(t); setTimeout(() => t.remove(), innerHeight < 500 ? 2600 : 4200); if (cls === 'err') SND.play('error'); };
+  GameUI.prototype.storyToast = function (e) { if (innerHeight < 500 || innerWidth < 600) return; this.storyToast2(e); };
+  GameUI.prototype.storyToast2 = function (e) { const p = this.view.players[e.p]; const t = el('div', 'toast story', `<b>${esc(p.name)} · ${R.FACTIONS[p.faction].name}</b>“${esc(e.text)}”`); $('#toasts').appendChild(t); setTimeout(() => t.remove(), 6000); };
   GameUI.prototype.turnBanner = function (pi) {
     const p = this.view.players[pi], b = $('#turn-banner');
     b.innerHTML = `<div class="pt">${Art.portrait(p.portrait, p.faction)}</div><div class="tx">${esc(p.name)}<small>${pi === this.me ? 'Sıra sende, kaptan!' : 'sırada · ' + R.FACTIONS[p.faction].name}</small></div>`;
@@ -232,7 +233,8 @@
     else if (pr.cell != null) pos = this.board.cellScreen(pr.cell);
     else if (playerTarget && v.players[pr.target]) { const isl = R.ISLANDS[v.players[pr.target].island]; pos = this.board.cellScreen(R.cellId(isl.c, isl.r)); }
     if (!pos) { const isl = R.ISLANDS[v.players[e.p].island]; pos = this.board.cellScreen(R.cellId(isl.c, isl.r)); }
-    const d = el('div', 'flip-card'); d.style.left = (pos.x - 56) + 'px'; d.style.top = (pos.y - 170) + 'px'; d.style.setProperty('--card-w', '112px');
+    const small = innerHeight < 500 || innerWidth < 600, cw = small ? 58 : 112;
+    const d = el('div', 'flip-card'); d.style.left = Math.max(4, Math.min(innerWidth - cw - 4, pos.x - cw / 2)) + 'px'; d.style.top = Math.max(4, pos.y - cw * 1.5) + 'px'; d.style.setProperty('--card-w', cw + 'px');
     d.innerHTML = Art.cardFace(e.card); d.style.transition = 'transform .5s, opacity .6s'; d.style.transform = 'scale(.4)'; d.style.opacity = '0';
     document.body.appendChild(d); SND.play('cardPlay');
     const cat = R.CARDS[e.card].cat; const glow = Art.CAT[cat].glow;
@@ -302,6 +304,8 @@
     $('#btn-log').onclick = () => { const lp = $('#logpanel'); lp.classList.toggle('hidden'); if (!lp.classList.contains('hidden')) this.renderLog(); };
     $('#logpanel .close').onclick = () => $('#logpanel').classList.add('hidden');
     $('#btn-home').onclick = () => this.focusHome();
+    const zc = f => { const n = this.board.inner(); this.board.zoomAt(f, n.l + n.w / 2, n.t + n.h / 2); };
+    $('#btn-zin').onclick = () => zc(1.3); $('#btn-zout').onclick = () => zc(1 / 1.3);
     window.addEventListener('resize', () => { clearTimeout(this._insT); this._insT = setTimeout(() => this.updateInsets(), 150); });
     $('#btn-menu').onclick = () => this.app.gameMenu();
     $('#mode-cancel').onclick = () => { this.clearMode(); SND.play('click'); };

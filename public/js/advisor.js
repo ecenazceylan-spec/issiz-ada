@@ -43,7 +43,7 @@
       case 'attack': {
         const tg = v.ships.find(s => s.id === a.target); const own = tg ? v.players[tg.owner].name : 'rakip';
         const sink = tg && tg.hp <= 1;
-        return { ic: ICON.attack, t: `${own} kaptanın gemisine ateş aç`, r: (sink ? `Gemi batar: +${P.batirma} puan, ${own} −5 puan kaybeder.` : 'Gemi 1 hasar alır (2 hasarda batar).') + ' Savunulursa: sonraki tur temel hamleni kaybedersin ve Ceza kartı çekersin.', how: 'Gemine dokun, “Saldır”ı seç, rakip gemiye dokun.', risk: true };
+        return { ic: ICON.attack, t: `${own} kaptanın gemisine ateş aç`, r: (sink ? `Gemi batar: +${P.batirma} puan, ${own} −5 puan kaybeder.` : 'Gemi 1 hasar alır (2 hasarda batar).') + ' Savunulursa: sonraki tur temel hamleni kaybedersin, Ceza kartı çekersin ve rakip Ödül kartı kazanır.', how: 'Gemine dokun, “Saldır”ı seç, rakip gemiye dokun.', risk: true };
       }
       case 'blockade': return { ic: ICON.blockade, t: 'Rakip iskeleyi abluka altına al', r: 'Gemin orada kaldıkça rakip o iskeleden gemi üretemez ve denize açamaz.', how: 'Gemine dokun, “Abluka”yı seç.' };
       case 'card': { const c = R.CARDS[a.card]; return { ic: ICON.card, t: `${c.name} kartını oyna`, r: c.text + (c.free ? ' (Temel hamleni harcamaz.)' : ' (Temel hamleni kullanır.)'), how: 'Kartı elinden yukarı çekip bırak, sonra haritada ışıklanan yere dokun.', card: a.card }; }
@@ -87,7 +87,7 @@
         out.push({ ic: ICON.move, t: 'Gemi hareket ettir', why: nb || (mv ? null : R.shipMoveBlock(v, sea[0])), r: `En fazla ${R.MOVE_RANGE} deniz birimi.` });
         if (p.stage >= 3) {
           const targets = []; sea.forEach(s => R.neighbors(s.cell).forEach(n => { const o = R.shipAt(v, n); if (o && o.owner !== me) targets.push(o); }));
-          out.push({ ic: ICON.attack, t: 'Rakip gemiye saldır', why: nb || (targets.length ? null : 'Yanında rakip gemi yok; önce yaklaş.'), r: `1 hasar verir; batırırsan +${P.batirma}. Savunulursa sonraki tur hamleni kaybedip Ceza kartı çekersin.`, risk: true });
+          out.push({ ic: ICON.attack, t: 'Rakip gemiye saldır', why: nb || (targets.length ? null : 'Yanında rakip gemi yok; önce yaklaş.'), r: `1 hasar verir; batırırsan +${P.batirma}. Savunulursa hamle kaybedip Ceza kartı çekersin; rakip Ödül kazanır.`, risk: true });
           const bl = sea.some(s => R.blockadeTargets(v, s).length);
           out.push({ ic: ICON.blockade, t: 'Abluka kur', why: nb || (bl ? null : 'Gemin bir rakip iskelenin yanında değil.'), r: 'Rakip o iskeleden gemi üretemez, denize açamaz.' });
         }
@@ -120,7 +120,7 @@
       const cur = v.players[t.p];
       const def = p.hand.some(k => R.CARDS[k].reactive);
       return { short: `⏳ Sıra ${cur.name} kaptanda`, html: `<div class="adv-now">${ICON.wait} Sıra <b>${esc(cur.name)}</b> kaptanda. Bekle; kartlarına dokunup inceleyebilirsin.</div>
-        <div class="adv-goal">${ICON.goal} ${goalTxt}</div>` + (def ? `<div class="adv-note">🛡 Elinde tepki kartı var: sana saldırılırsa kendiliğinden devreye girer.</div>` : '') };
+        <div class="adv-goal">${ICON.goal} ${goalTxt}</div>` + (def ? `<div class="adv-note">🛡 Elinde tepki kartı var: sana saldırılırsa kendiliğinden devreye girer; savunursan Ödül kartı kazanırsın.</div>` : '') };
     }
     if (v.choice && v.choice.p === me) return { short: '🔍 Keşif seçimi bekliyor', html: `<div class="adv-now">${ICON.choose} Açılan kartlardan birini seç. Seçtiğin eline gelir, diğeri destenin altına gider.</div>` };
     const nb = needBase(v);

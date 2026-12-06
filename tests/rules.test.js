@@ -87,7 +87,20 @@ function withCard(key, n) { const s = game(n || 2, 5); P(s, 0).hand = [key]; ret
   ok(!s.structures[0].damaged && P(s, 0).hand.length === 0, 'Güçlü Savunma kendiliğinden saldırıyı iptal eder');
   ok(P(s, 1).penaltySkip === 1 && P(s, 1).stats.ceza === 1, 'başarısız saldırı: hamle kaybı + Ceza kartı');
   ok(cardTotal(s) === before, 'kartlar kaybolmaz');
+  ok(P(s, 0).stats.odul === 1 && P(s, 1).stats.odul === 0, 'başarılı savunma: savunan kaptan Ödül kartı kazanır, saldıran kazanmaz');
   ok(!R.apply(s, 0, { type: 'card', card: 's1_guclu_savunma', params: {} }).ok || true, 'tepki kartı');
+}
+// --- Savunmayla kazanılan ödül hakkı savunanın kendi turunda kullanılır
+{
+  const s = game(2, 12); R.apply(s, 0, { type: 'build', kind: 'ev', cell: inner(s, 0)[0] }); P(s, 0).hand = ['s1_guclu_savunma']; R.apply(s, 0, { type: 'endTurn' });
+  s.decks.odul = ['o_hizli_yerlesim'].concat(s.decks.odul.filter(k => k !== 'o_hizli_yerlesim'));
+  P(s, 1).hand = ['s1_yapi_sabotaji']; R.apply(s, 1, { type: 'card', card: 's1_yapi_sabotaji', params: { struct: s.structures[0].id } });
+  ok(P(s, 0).tokens.length === 1 && P(s, 0).tokens[0].pend, 'savunma ödülü beklemede');
+  R.apply(s, 1, { type: 'endTurn' });
+  ok(P(s, 0).tokens.length === 1 && !P(s, 0).tokens[0].pend, 'ödül hakkı savunanın turunda açılır');
+  const tk = P(s, 0).tokens[0]; const c = inner(s, 0).find(x => !R.structAt(s, x));
+  ok(R.apply(s, 0, { type: 'token', token: tk.id, params: { kind: 'ev', cell: c } }).ok, 'savunma ödülü kullanılabilir');
+  ok(P(s, 1).stats.odul === 0, 'saldıran ödül almaz');
 }
 // --- Ceza kartlarının etkileri
 function cezaTest(key, check) {

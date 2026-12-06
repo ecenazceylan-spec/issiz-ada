@@ -177,7 +177,7 @@
         fx: { buildBlocked: 0, roadBlocked: 0, blockType: null, blockTypeT: 0, storm: 0, cardBlocked: 0, bonusAction: 0, endBonus: 0, guard: 0, limanGen: false },
         stats: { yapi: 0, gemi: 0, basariliSaldiri: 0, batirilan: 0, kart: 0, kaybedilen: 0, bonus: 0, odul: 0, ceza: 0 }, firsts: {},
       })),
-      structures: [], ships: [], decks: {}, discard: {}, choice: null,
+      structures: [], ships: [], decks: {}, discard: {}, choice: null, reaction: null,
       turn: { p: 0, n: 1, actions: 1, baseUsed: false, drawn: false, cardUsed: false, lostAction: false, drawnAfterBase: false, drawnKey: null, usedAny: false },
       log: [], winner: null, startedAt: opts.now || Date.now(), endedAt: null, events: [],
     };
@@ -269,8 +269,9 @@
       if (holder != null) {
         const h = state.players[holder]; h.hand.splice(h.hand.indexOf('s2_insaat_sabotaji'), 1); discard(state, 's2_insaat_sabotaji'); h.stats.kart++;
         ev(state, { type: 'card', p: holder, card: 's2_insaat_sabotaji', params: { struct: s.id }, reactive: true });
-        const def = defend(state, holder, pi, 'sabotaj', s);
-        if (def) { addLog(state, holder, h.name + ' İnşaat Sabotajı kullandı ama ' + p.name + ' savundu (' + def + ').', 'battle'); failAttack(state, holder, def, pi); }
+        const def = defend(state, holder, pi, 'sabotaj', s, { fn: 'insaat', struct: s.id, desc: 'İnşaat Sabotajı: yeni yapının puanı bir tur gecikecek' });
+        if (def === 'ASK') { s.pending = true; sabotaged = true; }
+        else if (def) { addLog(state, holder, h.name + ' İnşaat Sabotajı kullandı ama ' + p.name + ' savundu (' + def + ').', 'battle'); failAttack(state, holder, def, pi); }
         else { s.pending = true; sabotaged = true; h.stats.basariliSaldiri++; addLog(state, holder, h.name + ', İnşaat Sabotajı ile ' + p.name + ' kaptanın yeni yapısının puanını bir tur geciktirdi.', 'battle'); }
       }
     }
@@ -317,16 +318,42 @@
     ev(state, { type: 'sink', p: ship.owner, ship: ship.id, cell: ship.cell, by: byPi }); story(state, ship.owner, STORY.batis);
   }
   // Savunma sırası: Koruma Kalkanı → hedefin kalkanı (Filo Koruması / Kıyı Savunması) → elindeki Güçlü Savunma
-  function defend(state, attackerPi, victimPi, kind, target) {
+  // Önceden kurulmuş korumalar (Koruma Kalkanı, Filo Koruması, Kıyı Savunması) kendiliğinden işler.
+  // Güçlü Savunma ise elde tutulan bir karttır: kullanıp kullanmamaya saldırıya uğrayan kaptan karar verir.
+  function defend(state, attackerPi, victimPi, kind, target, resume) {
     const v = state.players[victimPi];
     if (v.fx.guard) { v.fx.guard = 0; ev(state, { type: 'shield', p: victimPi, why: 'Koruma Kalkanı', cell: target && target.cell }); return 'Koruma Kalkanı'; }
     if (kind === 'deniz' && target && target.shield) { target.shield = 0; ev(state, { type: 'shield', p: victimPi, why: 'Filo Koruması', cell: target.cell }); return 'Filo Koruması'; }
     if (kind === 'sabotaj' && target && target.shield) { target.shield = 0; ev(state, { type: 'shield', p: victimPi, why: 'Kıyı Savunması', cell: target.cell }); return 'Kıyı Savunması'; }
     const gs = v.hand.find(k => CARDS[k].name === 'Güçlü Savunma');
-    if (gs) { v.hand.splice(v.hand.indexOf(gs), 1); discard(state, gs); v.stats.kart++; ev(state, { type: 'card', p: victimPi, card: gs, params: {}, reactive: true }); ev(state, { type: 'shield', p: victimPi, why: 'Güçlü Savunma', cell: target && target.cell }); return 'Güçlü Savunma'; }
+    if (gs && resume) {
+      state.reaction = { victim: victimPi, attacker: attackerPi, kind, card: gs, cell: target ? target.cell : null, desc: resume.desc || '', resume };
+      ev(state, { type: 'reactAsk', p: victimPi, attacker: attackerPi, cell: target ? target.cell : null });
+      addLog(state, victimPi, state.players[attackerPi].name + ' kaptan ' + v.name + ' kaptana saldırdı; ' + v.name + ' savunma kararını veriyor.', 'battle');
+      return 'ASK';
+    }
     return null;
   }
-  // Başarısız saldırı: bir sonraki turda temel hamle kaybı + Ceza kartı
+  // Savunma kararı: use=true ise Güçlü Savunma kullanılır, saldırı boşa çıkar; değilse saldırı hedefini vurur
+  function resolveReaction(state, use) {
+    const r = state.reaction; if (!r) return; state.reaction = null;
+    const v = state.players[r.victim], A = state.players[r.attacker];
+    if (use && v.hand.includes(r.card)) {
+      v.hand.splice(v.hand.indexOf(r.card), 1); discard(state, r.card); v.stats.kart++;
+      ev(state, { type: 'card', p: r.victim, card: r.card, params: {}, reactive: true }); ev(state, { type: 'shield', p: r.victim, why: 'Güçlü Savunma', cell: r.cell });
+      addLog(state, r.victim, v.name + ' Güçlü Savunma kartını kullanarak saldırıyı savundu.', 'battle');
+      if (r.resume.fn === 'insaat') { const st = state.structures.find(x => x.id === r.resume.struct); if (st && st.pending) { st.pending = false; addScore(state, st.owner, POINTS[st.type]); } }
+      failAttack(state, r.attacker, 'Güçlü Savunma', r.victim);
+    } else {
+      addLog(state, r.victim, v.name + ' savunma yapmadı.', 'battle');
+      const R_ = r.resume;
+      if (R_.fn === 'ship') { const s = state.ships.find(x => x.id === R_.ship), tg = state.ships.find(x => x.id === R_.target); if (s && tg) landShip(state, r.attacker, s, tg, R_.label); }
+      else if (R_.fn === 'sabotage') { const st = state.structures.find(x => x.id === R_.struct); if (st) landSabotage(state, r.attacker, st, R_.bonus, R_.label); }
+      else if (R_.fn === 'insaat') { A.stats.basariliSaldiri++; addLog(state, r.attacker, A.name + ', İnşaat Sabotajı ile ' + v.name + ' kaptanın yeni yapısının puanını bir tur geciktirdi.', 'battle'); }
+    }
+    checkStages(state, r.attacker); checkWin(state, r.attacker);
+  }
+  function pendingActor(state) { return state.reaction ? state.reaction.victim : state.turn.p; }
   // Başarılı savunma: saldıran Ceza kartı çeker ve bir hamle kaybeder; savunan kaptan Ödül kartı kazanır
   function failAttack(state, pi, why, defenderPi) {
     const p = state.players[pi]; p.penaltySkip = 1;
@@ -461,15 +488,25 @@
   function shipAttack(state, pi, s, tg, label) {
     const p = state.players[pi];
     ev(state, { type: 'attack', p: pi, ship: s.id, target: tg.id, from: s.cell, to: tg.cell });
-    const def = defend(state, pi, tg.owner, 'deniz', tg);
+    const def = defend(state, pi, tg.owner, 'deniz', tg, { fn: 'ship', ship: s.id, target: tg.id, label, desc: 'Gemine ateş açılıyor (1 hasar' + (tg.hp <= 1 ? ', gemin batar' : '') + ')' });
+    if (def === 'ASK') return;
     if (def) { failAttack(state, pi, def, tg.owner); return; }
+    landShip(state, pi, s, tg, label);
+  }
+  function landShip(state, pi, s, tg, label) {
+    const p = state.players[pi];
     p.stats.basariliSaldiri++; addLog(state, pi, p.name + ', ' + state.players[tg.owner].name + ' kaptanın gemisine ateş açtı (1 hasar).', 'battle');
     damageShip(state, pi, tg, 1, label || 'top');
   }
   function sabotage(state, pi, st, bonus, label) {
     const p = state.players[pi];
-    const def = defend(state, pi, st.owner, 'sabotaj', st);
+    const def = defend(state, pi, st.owner, 'sabotaj', st, { fn: 'sabotage', struct: st.id, bonus, label, desc: label + ': ' + TYPE_NAME[st.type] + ' yapın hasar alacak' });
+    if (def === 'ASK') return;
     if (def) { addLog(state, pi, state.players[st.owner].name + ' ' + label + ' girişimini savundu (' + def + ').', 'battle'); failAttack(state, pi, def, st.owner); return; }
+    landSabotage(state, pi, st, bonus, label);
+  }
+  function landSabotage(state, pi, st, bonus, label) {
+    const p = state.players[pi];
     damageStruct(state, st); p.stats.basariliSaldiri++;
     if (bonus) { addScore(state, pi, bonus); p.stats.bonus += bonus; }
     addLog(state, pi, p.name + ', ' + label + ' ile ' + state.players[st.owner].name + ' kaptanın ' + TYPE_NAME[st.type] + ' yapısına hasar verdi' + (bonus ? ' (+' + bonus + ')' : '') + '.', 'battle');
@@ -477,6 +514,11 @@
 
   function applyInner(state, pi, a) {
     if (state.winner != null) return 'Oyun sona erdi.';
+    if (state.reaction) {
+      if (a.type === 'react') { if (pi !== state.reaction.victim) return 'Bu karar sana ait değil.'; resolveReaction(state, !!a.use); return null; }
+      return pi === state.reaction.victim ? 'Önce savunma kararını ver.' : 'Rakibin savunma kararı bekleniyor.';
+    }
+    if (a.type === 'react') return 'Bekleyen bir savunma kararı yok.';
     if (state.turn.p !== pi) return 'Sıra sende değil.';
     const p = state.players[pi], t = state.turn; let e;
     // Bekleyen keşif seçimi yalnızca kart çekmeyi bekletir; diğer hamleler serbesttir (tur sonunda kendiliğinden seçilir)
@@ -537,7 +579,7 @@
       case 'card': {
         const c = CARDS[a.card]; if (!c || !p.hand.includes(a.card)) return 'Bu kart elinde yok.';
         if (c.deck === 'odul' || c.deck === 'ceza') return 'Bu kart oynanamaz.';
-        if (c.reactive) return c.name + ' bir tepki kartıdır: sana saldırıldığında kendiliğinden kullanılır.';
+        if (c.reactive) return c.name + ' bir tepki kartıdır: elden oynanmaz. Sana saldırıldığında kullanmak isteyip istemediğin sorulur.';
         if (t.cardUsed) return 'Bir turda yalnızca bir strateji kartı kullanabilirsin.';
         if (p.fx.cardBlocked) return 'Tedarik Kesintisi: bu tur gelişim kartı kullanamazsın.';
         if (t.drawnAfterBase && t.drawnKey === a.card) return 'Temel hamleden sonra çektiğin kartı aynı tur kullanamazsın.';
@@ -661,7 +703,7 @@
   function test(state, pi, action) { const w = clone(state); w.events = []; if (!w.decks) { w.decks = {}; w.discard = {}; DECK_IDS.forEach(d => { w.decks[d] = []; w.discard[d] = []; }); w.rng = 1; } try { return applyInner(w, pi, action) || null; } catch (e) { return e.message; } }
 
   return {
-    COLS, ROWS, ISLANDS, CENTER, MAP, SEATS, POINTS, SHIP_HP, MOVE_RANGE, HAND_LIMIT, START_HAND, WIN, STAGE_GOALS, STAGE_NAMES, TYPE_NAME,
+    pendingActor, COLS, ROWS, ISLANDS, CENTER, MAP, SEATS, POINTS, SHIP_HP, MOVE_RANGE, HAND_LIMIT, START_HAND, WIN, STAGE_GOALS, STAGE_NAMES, TYPE_NAME,
     FACTIONS, CARDS, DECKS, DECK_IDS, DECK_NAMES, STORY,
     cellId, cellCR, neighbors, hexDist, isSea, dirIndex,
     createGame, apply, test, viewFor, goalsFor, counts, meets, nameOf,

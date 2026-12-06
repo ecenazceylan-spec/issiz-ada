@@ -93,3 +93,9 @@ Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0
 - Ödül kartı yalnızca iki durumda kazanılır: aşama geçişinde ve bir saldırıyı başarıyla savunduğunda (savunan kaptan kazanır).
 - Ceza kartı, savunulan saldırıyı yapan kaptana (karşı tarafa) verilir; o kaptan ayrıca bir sonraki turunda temel hamlesini kaybeder.
 - Savunmayla kazanılan ödül hakları (ek yapı, ek gemi vb.) kaptanın bir sonraki kendi turunda kullanılır.
+
+## Savunma kararı (güncelleme)
+- **Güçlü Savunma** artık kendiliğinden kullanılmaz. Saldırıya uğrayan kaptanın ekranında “Saldırı altındasın! Güçlü Savunma kullanmak ister misin?” sorusu çıkar; **Savun** ya da **Savunma yapma** seçer. Karar verilene kadar saldıran kaptan bekler.
+- Savun: saldırı boşa çıkar, saldıran Ceza kartı çeker ve bir hamle kaybeder, savunan Ödül kartı kazanır. Savunma yapma: saldırı hedefini vurur, kart elde kalır.
+- Çevrim içi oyunda karar süresi 40 saniyedir; süre dolarsa ya da kaptan çevrimdışıysa savunma yapılmamış sayılır. Yapay zekâ kaptanlar elinde kart varsa savunur.
+- Önceden kurulan korumalar (Koruma Kalkanı, Kıyı Savunması, Filo Koruması) zaten bilerek oynandığı için kendiliğinden işler.

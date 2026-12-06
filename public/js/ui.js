@@ -137,6 +137,7 @@
     const v = this.view, p = v.players[this.me];
     if (this.mode && this.mode.kind === 'place') return this.mode.allowed.includes(type) ? null : 'Bu işlemde kullanılamaz.';
     if (v.winner != null) return 'Oyun bitti.';
+    if (v.reaction) return v.reaction.victim === this.me ? 'Önce savunma kararını ver.' : 'Rakibin savunma kararı bekleniyor.';
     if (!this.myTurn()) return 'Sıra sende değil.';
     if (v.turn.actions <= 0) return v.turn.lostAction && !v.turn.usedAny ? 'Ceza: bu tur temel hamle yok.' : 'Bu tur temel hamleni yaptın.';
     if ((type === 'liman' || type === 'tersane') && p.stage < 2) return '2. aşamada açılır.';
@@ -196,10 +197,10 @@
     box.appendChild(el('div', 'dlabel', p.stage + '. Aşama · ' + n + ' kart'));
   };
   GameUI.prototype.drawReason = function () {
-    const v = this.view, t = v.turn; if (!this.myTurn()) return 'Sıra sende değil.'; if (t.drawn) return 'Bu tur zaten kart çektin.'; if (t.cardUsed) return 'Strateji kartı kullandıktan sonra kart çekilemez.'; return null;
+    const v = this.view, t = v.turn; if (v.reaction) return 'Savunma kararı bekleniyor.'; if (!this.myTurn()) return 'Sıra sende değil.'; if (t.drawn) return 'Bu tur zaten kart çektin.'; if (t.cardUsed) return 'Strateji kartı kullandıktan sonra kart çekilemez.'; return null;
   };
   GameUI.prototype.renderBell = function () {
-    const b = $('#bell'), v = this.view, t = v.turn, p = v.players[this.me]; b.disabled = !this.myTurn(); b.classList.toggle('ready', this.myTurn() && t.actions <= 0); this.checkChoice();
+    const b = $('#bell'), v = this.view, t = v.turn, p = v.players[this.me]; b.disabled = !this.myTurn() || !!v.reaction; b.classList.toggle('ready', this.myTurn() && t.actions <= 0 && !v.reaction); this.checkReaction(); if (!v.reaction) this.checkChoice();
     // Hamle hakkı bittiğinde ne yapılacağını açıkça söyle
     let hint = $('#turn-hint'); if (!hint) { hint = el('div', 'turn-hint hidden'); hint.id = 'turn-hint'; $('#hud').appendChild(hint); }
     document.querySelectorAll('.turn-hint').forEach(h => { if (h !== hint) h.remove(); });
@@ -207,6 +208,7 @@
     const freeCard = p.hand.some(k => R.CARDS[k].free && !this.cardUseReason(k));
     const done = this.myTurn() && t.actions <= 0 && !p.tokens.length && !freeCard && v.winner == null;
     const sm = innerHeight < 500 || innerWidth < 600;
+    if (v.reaction && v.reaction.victim !== this.me) { hint.innerHTML = '⏳ <b>' + esc(v.players[v.reaction.victim].name) + '</b> savunma kararını veriyor…'; hint.classList.remove('hidden'); return; }
     // Hamle hakkı varken bütün yapılar kilitliyse nedenini açıkça söyle (ör. Ceza kartı, abluka, boş alan yok)
     const types = ['ev', 'yol', 'liman', 'tersane', 'gemi']; const reasons = types.map(x => this.lockReason(x));
     if (this.myTurn() && !done && t.actions > 0 && v.winner == null && !this.mode && reasons.every(Boolean)) {
@@ -217,6 +219,24 @@
     const pen = t.lostAction && !t.usedAny;
     hint.innerHTML = done && pen ? (sm ? 'Ceza: bu tur hamle yok · <b>Turu Bitir</b> ➜' : '<b>Ceza:</b> saldırın savunulduğu için bu tur temel hamle yapamazsın. ' + (canDraw ? 'İstersen 1 kart çek, sonra ' : '') + '<b>Turu Bitir</b>’e bas.<i>➜</i>') : done ? (sm ? (canDraw ? 'Kart çekebilir ya da' : 'Hamlen bitti:') + ' <b>Turu Bitir</b> ➜' : (canDraw ? 'Bu turun ana hamlesini yaptın. İstersen <b>1 kart çek</b>, sonra <b>Turu Bitir</b>’e bas.' : 'Bu tur hamle hakkın bitti. Sıra geçsin diye <b>Turu Bitir</b>’e bas.') + '<i>➜</i>') : '';
     hint.classList.toggle('hidden', !done);
+  };
+  // Saldırıya uğrayan kaptana sor: Güçlü Savunma kullanılsın mı?
+  GameUI.prototype.checkReaction = function () {
+    const v = this.view, r = v.reaction;
+    if (!r || r.victim !== this.me) { if (this.reactOpen) { this.reactOpen = null; if (this.app.modalLocked) this.app.closeModal(); clearInterval(this.reactTick); } return; }
+    const key = v.version + ':' + r.attacker + ':' + r.cell; if (this.reactOpen === key) return; this.reactOpen = key;
+    const A = v.players[r.attacker]; SND.play('error'); if (navigator.vibrate) try { navigator.vibrate([120, 60, 120]); } catch (e) { }
+    if (r.cell != null && this.board) { this.updateInsets(); this.board.fitCells([r.cell]); }
+    const online = this.ctrl && this.ctrl.kind === 'cevrimici';
+    this.app.modal('Saldırı altındasın!', `<div class="react-box"><div class="rb-card">${Art.cardFace(r.card)}</div><div class="rb-text">
+      <p><b>${esc(A.name)}</b> kaptan sana saldırıyor.</p><p class="rb-desc">${esc(r.desc || '')}</p>
+      <p>Elindeki <b>Güçlü Savunma</b> kartını kullanmak ister misin?</p>
+      <ul><li><b>Savun:</b> saldırı boşa çıkar, saldıran Ceza kartı çeker ve bir hamle kaybeder, sen <b>Ödül kartı</b> kazanırsın. Kart elinden çıkar.</li><li><b>Savunma yapma:</b> saldırı hedefini vurur, kart elinde kalır.</li></ul>
+      ${online ? '<p class="rb-time">Karar süresi: <span id="rb-sec">40</span> sn</p>' : ''}
+      <div class="rb-btns"><button class="plaque main" id="rb-yes"><span>Savun</span></button><button class="plaque sm" id="rb-no"><span>Savunma yapma</span></button></div></div></div>`, null, true);
+    const go = use => { clearInterval(this.reactTick); this.app.closeModal(); this.send({ type: 'react', use }); };
+    $('#rb-yes').onclick = () => go(true); $('#rb-no').onclick = () => go(false);
+    clearInterval(this.reactTick); if (online) { let sec = 40; this.reactTick = setInterval(() => { sec--; const e = $('#rb-sec'); if (e) e.textContent = Math.max(0, sec); if (sec <= 0) clearInterval(this.reactTick); }, 1000); }
   };
   GameUI.prototype.checkChoice = function () {
     const v = this.view, ch = v.choice; if (!ch || ch.p !== this.me || !ch.options) { this.choiceOpen = null; return; } if (this.choiceOpen === JSON.stringify(ch.options) || this.choiceDismissed === JSON.stringify(ch.options) || !this.myTurn()) return;
@@ -580,7 +600,8 @@
   };
   GameUI.prototype.cardUseReason = function (k) {
     const v = this.view, t = v.turn, p = v.players[this.me], c = R.CARDS[k];
-    if (c.reactive) return c.name + ' bir tepki kartıdır: sana saldırıldığında kendiliğinden kullanılır.';
+    if (c.reactive) return c.name + ' bir tepki kartıdır: elden oynanmaz. Sana saldırıldığında kullanmak isteyip istemediğin sorulur.';
+    if (v.reaction) return 'Savunma kararı bekleniyor.';
     if (!this.myTurn()) return 'Sıra sende değil.';
     if (t.cardUsed) return 'Bir turda yalnızca bir strateji kartı kullanabilirsin.';
     if (p.fx.cardBlocked) return 'Tedarik Kesintisi: bu tur gelişim kartı kullanamazsın.';

@@ -84,7 +84,10 @@ function withCard(key, n) { const s = game(n || 2, 5); P(s, 0).hand = [key]; ret
   s = game(2, 11); R.apply(s, 0, { type: 'build', kind: 'ev', cell: inner(s, 0)[0] }); P(s, 0).hand = ['s1_guclu_savunma']; R.apply(s, 0, { type: 'endTurn' });
   P(s, 1).hand = ['s1_yapi_sabotaji']; const before = cardTotal(s);
   R.apply(s, 1, { type: 'card', card: 's1_yapi_sabotaji', params: { struct: s.structures[0].id } });
-  ok(!s.structures[0].damaged && P(s, 0).hand.length === 0, 'Güçlü Savunma kendiliğinden saldırıyı iptal eder');
+  ok(s.reaction && s.reaction.victim === 0 && P(s, 0).hand.length === 1, 'saldırıya uğrayana Güçlü Savunma kullanıp kullanmayacağı sorulur (kendiliğinden kullanılmaz)');
+  ok(!R.apply(s, 1, { type: 'endTurn' }).ok && R.pendingActor(s) === 0, 'karar verilene kadar saldıran bekler');
+  ok(R.apply(s, 0, { type: 'react', use: true }).ok && !s.reaction, 'savunan kaptan sırası değilken de karar verebilir');
+  ok(!s.structures[0].damaged && P(s, 0).hand.length === 0, 'Güçlü Savunma seçilince saldırı iptal olur');
   ok(P(s, 1).penaltySkip === 1 && P(s, 1).stats.ceza === 1, 'başarısız saldırı: hamle kaybı + Ceza kartı');
   ok(cardTotal(s) === before, 'kartlar kaybolmaz');
   ok(P(s, 0).stats.odul === 1 && P(s, 1).stats.odul === 0, 'başarılı savunma: savunan kaptan Ödül kartı kazanır, saldıran kazanmaz');
@@ -94,13 +97,20 @@ function withCard(key, n) { const s = game(n || 2, 5); P(s, 0).hand = [key]; ret
 {
   const s = game(2, 12); R.apply(s, 0, { type: 'build', kind: 'ev', cell: inner(s, 0)[0] }); P(s, 0).hand = ['s1_guclu_savunma']; R.apply(s, 0, { type: 'endTurn' });
   s.decks.odul = ['o_hizli_yerlesim'].concat(s.decks.odul.filter(k => k !== 'o_hizli_yerlesim'));
-  P(s, 1).hand = ['s1_yapi_sabotaji']; R.apply(s, 1, { type: 'card', card: 's1_yapi_sabotaji', params: { struct: s.structures[0].id } });
+  P(s, 1).hand = ['s1_yapi_sabotaji']; R.apply(s, 1, { type: 'card', card: 's1_yapi_sabotaji', params: { struct: s.structures[0].id } }); R.apply(s, 0, { type: 'react', use: true });
   ok(P(s, 0).tokens.length === 1 && P(s, 0).tokens[0].pend, 'savunma ödülü beklemede');
   R.apply(s, 1, { type: 'endTurn' });
   ok(P(s, 0).tokens.length === 1 && !P(s, 0).tokens[0].pend, 'ödül hakkı savunanın turunda açılır');
   const tk = P(s, 0).tokens[0]; const c = inner(s, 0).find(x => !R.structAt(s, x));
   ok(R.apply(s, 0, { type: 'token', token: tk.id, params: { kind: 'ev', cell: c } }).ok, 'savunma ödülü kullanılabilir');
   ok(P(s, 1).stats.odul === 0, 'saldıran ödül almaz');
+}
+// --- Savunmayı reddetmek: saldırı hedefini vurur, kart elde kalır
+{
+  const s = game(2, 31); R.apply(s, 0, { type: 'build', kind: 'ev', cell: inner(s, 0)[0] }); P(s, 0).hand = ['s1_guclu_savunma']; R.apply(s, 0, { type: 'endTurn' });
+  P(s, 1).hand = ['s1_yapi_sabotaji']; R.apply(s, 1, { type: 'card', card: 's1_yapi_sabotaji', params: { struct: s.structures[0].id } });
+  ok(R.apply(s, 0, { type: 'react', use: false }).ok && s.structures[0].damaged && P(s, 0).hand.includes('s1_guclu_savunma') && P(s, 1).stats.ceza === 0 && P(s, 1).score === 2, 'savunma yapılmazsa yapı hasar alır, saldıran +2, kart elde kalır');
+  ok(R.apply(s, 1, { type: 'endTurn' }).ok, 'karar sonrası oyun devam eder');
 }
 // --- Ceza kartlarının etkileri
 function cezaTest(key, check) {
@@ -110,7 +120,7 @@ function cezaTest(key, check) {
   const r = inner(s, 0).find(c => !R.structAt(s, c)); s.structures.push({ id: 902, owner: 0, type: 'yol', cell: r, damaged: false, pending: false, shield: 0 });
   p.score = 7; s.decks.ceza = [key].concat(s.decks.ceza.filter(k => k !== key));
   P(s, 1).hand = ['s1_guclu_savunma']; p.hand = ['s1_yapi_sabotaji']; s.structures.push({ id: 903, owner: 1, type: 'ev', cell: inner(s, 1)[0], damaged: false, pending: false, shield: 0 }); P(s, 1).score = 2;
-  R.apply(s, 0, { type: 'card', card: 's1_yapi_sabotaji', params: { struct: 903 } });
+  R.apply(s, 0, { type: 'card', card: 's1_yapi_sabotaji', params: { struct: 903 } }); R.apply(s, 1, { type: 'react', use: true });
   ok(P(s, 0).stats.ceza === 1 && check(s), 'Ceza: ' + R.CARDS[key].name);
 }
 cezaTest('c_tersane_kaybi', s => !s.structures.some(x => x.id === 901) && P(s, 0).score === 4);
@@ -224,7 +234,7 @@ for (const n of [2, 3, 4]) for (let seed = 1; seed <= 12; seed++) {
   const s = R.createGame({ seed: seed * 97 + n, players: Array.from({ length: n }, (_, i) => ({ name: 'YZ' + i, isAI: true })) });
   let steps = 0, bad = null;
   while (s.winner == null && steps < 8000) {
-    const pi = s.turn.p; const a = AI.nextAction(s, pi); const r = R.apply(s, pi, a); steps++;
+    const pi = R.pendingActor(s); const a = AI.nextAction(s, pi) || { type: "endTurn" }; const r = R.apply(s, pi, a); steps++;
     if (!r.ok) { bad = a.type + (a.card ? ' ' + a.card : '') + ': ' + r.error; break; }
     if (cardTotal(s) !== TOTAL) bad = 'kart sayısı bozuldu';
     for (const p of s.players) { if (p.hand.length > 4 || new Set(p.hand.map(R.nameOf)).size !== p.hand.length) bad = 'el kuralı'; if (!scoreOk(s, p)) bad = 'puan tutarsız ' + p.name; }

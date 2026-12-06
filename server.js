@@ -92,17 +92,19 @@ function touch(room) { room.updatedAt = Date.now(); save(); }
 function scheduleAI(room) {
   if (room.status !== 'playing' || room.aiTimer) return;
   const st = room.state; if (st.winner != null) return;
-  const slot = room.slots[st.turn.p];
+  const actor = R.pendingActor(st); const slot = room.slots[actor];
   const aiTurn = slot.isAI || (room.aiReplace && !slot.connected && slot.aiActive);
+  // Savunma kararı bekleyen insan kaptan: çevrimdışıysa ya da 40 sn içinde karar vermezse savunma yapılmamış sayılır
+  if (!aiTurn && st.reaction) { clearTimeout(room.reactTimer); const v = st.version; room.reactTimer = setTimeout(() => { const cur = room.state; if (!cur || !cur.reaction || cur.version !== v) return; R.apply(cur, cur.reaction.victim, { type: 'react', use: false }); afterChange(room); }, slot.connected ? 40000 : 8000); return; }
   if (!aiTurn) return;
   room.aiTimer = setTimeout(() => {
     room.aiTimer = null;
     const cur = room.state; if (cur.winner != null || room.status !== 'playing') return;
-    const pi = cur.turn.p; const s2 = room.slots[pi];
+    const pi = R.pendingActor(cur); const s2 = room.slots[pi];
     if (!(s2.isAI || (room.aiReplace && !s2.connected && s2.aiActive))) return;
     const a = AI.nextAction(cur, pi) || { type: 'endTurn' };
     let r = R.apply(cur, pi, a);
-    if (!r.ok) r = R.apply(cur, pi, { type: 'endTurn' });
+    if (!r.ok) r = R.apply(cur, pi, cur.reaction && cur.reaction.victim === pi ? { type: 'react', use: false } : { type: 'endTurn' });
     afterChange(room);
   }, AI_DELAY);
 }

@@ -27,19 +27,19 @@
     this.listeners.forEach(cb => cb(v, events || [], true));
   };
   LocalGame.prototype.send = function (action) {
-    if (this.state.turn.p !== this.me && action.type !== 'noop') return Promise.resolve({ ok: false, error: 'Sıra sende değil.' });
+    if (R.pendingActor(this.state) !== this.me && action.type !== 'noop') return Promise.resolve({ ok: false, error: this.state.reaction ? 'Rakibin savunma kararı bekleniyor.' : 'Sıra sende değil.' });
     const r = R.apply(this.state, this.me, action);
     if (r.ok) { this.save(); this.emit(r.events); this.kickAI(); }
     return Promise.resolve(r.ok ? { ok: true } : { ok: false, error: r.error });
   };
   LocalGame.prototype.kickAI = function () {
     if (this.aiTimer || this.state.winner != null) return;
-    const p = this.state.players[this.state.turn.p]; if (!p.isAI) return;
+    const p = this.state.players[R.pendingActor(this.state)]; if (!p.isAI) return;
     this.aiTimer = setTimeout(() => {
       this.aiTimer = null; if (this.destroyed || this.state.winner != null) return;
-      const pi = this.state.turn.p; if (!this.state.players[pi].isAI) return;
+      const pi = R.pendingActor(this.state); if (!this.state.players[pi].isAI) return;
       const a = AI.nextAction(this.state, pi) || { type: 'endTurn' };
-      let r = R.apply(this.state, pi, a); if (!r.ok) r = R.apply(this.state, pi, { type: 'endTurn' });
+      let r = R.apply(this.state, pi, a); if (!r.ok) r = R.apply(this.state, pi, this.state.reaction && this.state.reaction.victim === pi ? { type: 'react', use: false } : { type: 'endTurn' });
       this.save(); this.emit(r.events); this.kickAI();
     }, this.aiDelay);
   };

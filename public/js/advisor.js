@@ -12,7 +12,7 @@
 
   function cardWhy(v, me, k) {
     const t = v.turn, p = v.players[me], c = R.CARDS[k];
-    if (c.reactive) return 'Tepki kartı: sana saldırıldığında kendiliğinden kullanılır.';
+    if (c.reactive) return 'Tepki kartı: sana saldırıldığında kullanmak isteyip istemediğin sorulur.';
     if (t.cardUsed) return 'Bu tur zaten bir strateji kartı kullandın.';
     if (p.fx.cardBlocked) return 'Tedarik Kesintisi: bu tur kart kullanamazsın.';
     if (t.drawnAfterBase && t.drawnKey === k) return 'Temel hamleden sonra çektiğin kartı bu tur kullanamazsın.';
@@ -120,7 +120,7 @@
       const cur = v.players[t.p];
       const def = p.hand.some(k => R.CARDS[k].reactive);
       return { short: `⏳ Sıra ${cur.name} kaptanda`, html: `<div class="adv-now">${ICON.wait} Sıra <b>${esc(cur.name)}</b> kaptanda. Bekle; kartlarına dokunup inceleyebilirsin.</div>
-        <div class="adv-goal">${ICON.goal} ${goalTxt}</div>` + (def ? `<div class="adv-note">🛡 Elinde tepki kartı var: sana saldırılırsa kendiliğinden devreye girer; savunursan Ödül kartı kazanırsın.</div>` : '') };
+        <div class="adv-goal">${ICON.goal} ${goalTxt}</div>` + (def ? `<div class="adv-note">🛡 Elinde Güçlü Savunma var: sana saldırılırsa kullanmak isteyip istemediğin sorulacak; savunursan Ödül kartı kazanırsın.</div>` : '') };
     }
     if (v.choice && v.choice.p === me) return { short: '🔍 Keşif seçimi bekliyor', html: `<div class="adv-now">${ICON.choose} Açılan kartlardan birini seç. Seçtiğin eline gelir, diğeri destenin altına gider.</div>` };
     const nb = needBase(v);

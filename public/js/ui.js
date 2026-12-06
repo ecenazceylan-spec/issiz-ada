@@ -65,6 +65,7 @@
       if (was != null && v.winner == null) this.turnBanner(v.turn.p);
       if (v.seatChanged && this.ctrl.hotseat && v.winner == null) this.curtain(v.turn.p);
       if (was != null && v.turn.p === this.me && v.winner == null && !this.ctrl.hotseat) setTimeout(() => this.focusHome(), 700);
+      if (v.turn.p === this.me && v.winner == null) { const risky = v.ships.find(x => x.owner === this.me && x.mustRetreat && x.retreatTurn < v.turn.n && x.blockading == null && x.cell != null && R.rivalZoneOwner && R.rivalZoneOwner(v, x.cell, this.me) >= 0); if (risky) setTimeout(() => { this.sinkWarn('retreat', risky); this.board.fitCells([risky.cell]); }, 1500); }
       if (v.turn.p === this.me && v.turn.lostAction) this.toast('Saldırın savunulduğu için bu tur temel hamle yapamazsın (Ceza). Kart çekip Turu Bitir’e basabilirsin.', 'err');
       if (this.mode) this.clearMode();
     }
@@ -87,25 +88,40 @@
         line = '💥 Gemi saldırısı: ' + (e.p === this.me ? 'Sen' : nm(e.p)) + ' ➜ ' + (vic === this.me ? 'senin ' + (tgS ? 'gemin' : what) : (vic != null ? nm(vic) + ' · ' : '') + what);
       }
       if (e.type === 'blockade') { const pt = structOf(e.port); if (pt) cells.push(pt.cell); line = '⛓ Abluka: ' + (e.p === this.me ? 'Sen' : nm(e.p)) + ' ➜ ' + (pt && pt.owner === this.me ? 'senin iskelen' : pt ? nm(pt.owner) + ' · iskele' : 'iskele') + ' (gemi çıkaramaz)'; }
+      if (e.type === 'freeze') { const sh = v.ships.find(x => x.id === e.ship); if (sh && sh.cell != null) cells.push(sh.cell); const own = sh && sh.owner === this.me;
+        line = (e.slow ? '🐢 Gemi Engeli: ' : '⛓ Deniz Ablukası: ') + (e.p === this.me ? 'Sen' : nm(e.p)) + ' ➜ ' + (own ? 'senin gemin' : sh ? nm(sh.owner) + ' · gemi' : 'gemi') + (e.slow ? ' bir tur yavaş (1 birim)' : ' bir tur hareket edemez');
+        if (own && !e.slow) setTimeout(() => this.blockInfo('freeze'), 1600); }
+      if (e.type === 'blockade') { const pt = structOf(e.port); if (pt && pt.owner === this.me) setTimeout(() => this.blockInfo('port'), 1600); }
       if (e.type === 'sabotage' || e.type === 'destroy') cells.push(e.cell);
       if (e.type === 'move' && e.p !== this.me && e.path) e.path.forEach(c => c != null && cells.push(c));
-      if (e.type === 'hit') { const sh = v.ships.find(x => x.id === e.ship); line = (line || '') + (e.hp > 0 ? '  İsabet: ' + e.hp + ' can kaldı.' : ''); if (sh && sh.cell != null) cells.push(sh.cell); }
-      if (e.type === 'sink') { line = (line ? line + '  ' : '') + (e.p === this.me ? '⚓ Gemin battı!' : '⚓ ' + nm(e.p) + ' · gemi battı!'); if (e.cell != null) cells.push(e.cell); }
+      if (e.type === 'hit') { const sh = v.ships.find(x => x.id === e.ship); line = (line || '') + (e.hp > 0 ? '  İsabet: ' + e.hp + ' can kaldı.' : ''); if (sh && sh.cell != null) cells.push(sh.cell);
+        if (sh && sh.owner === this.me && e.hp === 1) setTimeout(() => this.sinkWarn('hp', sh), 1800); }
+      if (e.type === 'sink') { line = (line ? line + '  ' : '') + (e.p === this.me ? '⚓ Gemin battı' : '⚓ ' + nm(e.p) + ' · gemi battı') + (e.by != null && e.by !== e.p ? ' (2. isabeti aldı, canı bitti)' : ' (rakip kıyısından zamanında geri çekilmedi)') + '!'; if (e.cell != null) cells.push(e.cell); }
       if (e.type === 'shield') { line = (line ? line + '  ' : '') + '🛡 Savunuldu: ' + e.why + '.'; if (e.cell != null) cells.push(e.cell); }
     });
-    if (cells.length && !(this.mode && this.myTurn())) setTimeout(() => this.board.fitCells(cells), 0);
+    if (cells.length && !(this.mode && this.myTurn())) setTimeout(() => this.board.fitCells(cells, 2.8), 0);
     if (line) this.battleBanner(line);
     // Puan kayıpları ve nedenleri
     events.forEach((e, i) => {
-      if (e.type !== 'score' || e.d >= 0) return;
+      if (e.type !== 'score' || !e.d || (e.d > 0 && e.p !== this.me)) return;
       let cause = '';
-      for (let j = i - 1; j >= 0; j--) { const x = events[j];
-        if (x.type === 'card' && !x.reactive && x.p !== e.p) { cause = nm(x.p) + ', ' + R.CARDS[x.card].name + ' kartıyla'; break; }
-        if (x.type === 'attack' && x.p !== e.p) { cause = nm(x.p) + ' gemiyle saldırdı'; break; }
+      for (let j = i - 1; j >= 0 && e.d < 0; j--) { const x = events[j];
+        if (x.type === 'card' && !x.reactive && x.p !== e.p) { cause = (x.p === this.me ? 'Sen' : nm(x.p)) + ', ' + R.CARDS[x.card].name + ' kartıyla'; break; }
+        if (x.type === 'attack' && x.p !== e.p) { cause = (x.p === this.me ? 'Senin gemin saldırdı' : nm(x.p) + ' gemiyle saldırdı'); break; }
         if (x.type === 'ceza' && x.p === e.p) { cause = 'Ceza kartı: ' + R.CARDS[x.card].name; break; }
         if (x.type === 'turn') break; }
       this.scoreNote(e.p, e.d, e.why, cause);
     });
+  };
+  // Abluka nedir, nasıl kalkar
+  GameUI.prototype.blockInfo = function (kind) {
+    if (kind === 'port') this.app.modal('⛓ İskelen abluka altında', `<p>Bir rakip gemi iskelenin önüne demir attı.</p><ul><li>Abluka sürdükçe <b>bu iskeleden gemi üretemezsin</b> ve buradaki gemilerini <b>denize açamazsın</b>.</li><li>İskelende zincir ve kırmızı sancak görünür.</li></ul><h3>Abluka nasıl kalkar?</h3><ul><li><b>Abluka yapan gemiyi batır:</b> 3. aşamada gemini onun yanına getir, gemine dokun ve kırmızı ışıklı düşman gemisine dokun. 2 isabette batar.</li><li>Abluka en fazla <b>${R.BLOCKADE_TURNS} tur</b> sürer; süre dolunca <b>kendiliğinden kalkar</b> (gemideki “⛓ abluka · N tur” yazısı kalan süreyi gösterir).</li><li>Rakip gemisini oradan uzaklaştırırsa da abluka biter.</li><li>Başka bir iskelen varsa gemi üretimine oradan devam edebilirsin.</li></ul>`);
+    else if (kind === 'freeze') this.app.modal('⛓ Gemin kilitlendi', `<p>Rakibin <b>Deniz Ablukası</b> kartı oynadı: gemin <b>bir sonraki deniz hamlesini yapamaz</b>. Geminin üstünde “⛓ kilitli” yazar.</p><h3>Nasıl kalkar?</h3><ul><li>Bir tur sonra <b>kendiliğinden</b> kalkar.</li><li>Elinde <b>Güvenli Geçiş</b> kartı varsa hemen kaldırabilirsin.</li></ul>`);
+  };
+  // Gemi batmadan önce uyarı
+  GameUI.prototype.sinkWarn = function (kind, sh) {
+    if (kind === 'hp') this.app.modal('⚠ Gemin batmak üzere!', `<p>Geminin <b>1 canı kaldı</b> (üstündeki çubuk kırmızı). <b>Bir isabet daha alırsa batar</b>: ${R.POINTS.kayip} puan kaybedersin, batıran +${R.POINTS.batirma} kazanır.</p><h3>Ne yapabilirsin?</h3><ul><li>Gemini düşman gemilerinden <b>uzaklaştır</b>: saldırı yalnızca yan yana gemiler arasında olur.</li><li><b>Filo Koruması</b> kartın varsa gemini koru.</li><li>Elinde <b>Güçlü Savunma</b> varsa saldırıda “Savun” de.</li><li>Ya da önce sen ateş et: düşman gemisini batırırsan tehlike geçer.</li></ul>`);
+    else this.app.modal('⚠ Gemin bu tur batabilir!', `<p>Gemin <b>rakip adanın kıyı sularında</b> (yanında ⟲ işareti var). <b>Bu turun sonunda hâlâ oradaysa oyundan çıkarılır</b> (${R.POINTS.kayip} puan).</p><h3>Kurtarmak için</h3><ul><li>Gemine dokun, mavi ışıklı ve kıyıdan uzak bir alana götür.</li><li>Ya da oradan bir <b>saldırı</b> yap (kıyıdaki yapıya ateş): saldıran gemi bir tur daha kalabilir.</li><li>Rakip iskelenin yanındaysan <b>abluka</b> kur: abluka süresince (${R.BLOCKADE_TURNS} tur) gemi bu kuraldan muaftır; süre bitince yine geri çekilmesi gerekir.</li></ul>`);
   };
   GameUI.prototype.battleBanner = function (text) {
     let b = $('#battle-banner'); if (!b) { b = el('div', 'battle-banner'); b.id = 'battle-banner'; document.body.appendChild(b); }
@@ -115,10 +131,11 @@
   GameUI.prototype.scoreNote = function (pi, d, why, cause) {
     let box = $('#score-notes'); if (!box) { box = el('div', 'score-notes'); box.id = 'score-notes'; document.body.appendChild(box); }
     const mine = pi === this.me, name = this.view.players[pi].name;
-    const n = el('div', 'score-note' + (mine ? ' mine' : ''), `<b>−${-d} puan</b> ${mine ? '' : esc(name) + ': '}${esc(why ? why.charAt(0).toLocaleUpperCase('tr') + why.slice(1) : 'Puan kaybı')}${cause ? `<small>${esc(cause)}</small>` : ''}`);
+    if (!mine && why) why = why.replace('yapın', 'yapısı').replace('gemin batırıldı', 'gemisi batırıldı').replace('gemini kaybettin', 'gemisini kaybetti');
+    const n = el('div', 'score-note' + (mine ? ' mine' : '') + (d > 0 ? ' gain' : ''), `<b>${d > 0 ? '+' + d : '−' + (-d)} puan</b> ${mine ? '' : esc(name) + ': '}${esc(why ? why.charAt(0).toLocaleUpperCase('tr') + why.slice(1) : 'Puan kaybı')}${cause ? `<small>${esc(cause)}</small>` : ''}`);
     box.appendChild(n); while (box.children.length > 3) box.firstChild.remove();
     setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 500); }, mine ? 7000 : 5000);
-    if (mine) SND.play('error');
+    if (mine && d < 0) SND.play('error');
   };
   GameUI.prototype.handleEvents = function (events, prev) {
     const v = this.view;
@@ -127,7 +144,7 @@
       switch (e.type) {
         case 'build': SND.play(e.kind === 'yol' ? 'road' : 'build'); setTimeout(() => SND.play('hammer'), 300); if (e.p === this.me) this.flashGoal(e.kind); break;
         case 'produce': SND.play('hammer'); setTimeout(() => SND.play('ship'), 700); if (e.p === this.me) this.flashGoal('gemi'); break;
-        case 'move': SND.play('wave'); break;
+        case 'move': SND.play('wave'); if (e.p === this.me) { const sh = v.ships.find(x => x.id === e.ship); if (sh && sh.mustRetreat && sh.blockading == null) setTimeout(() => this.toast('⟲ Gemin rakip kıyısında: oradan saldırabilirsin, ama sonraki turunda geri çekilmezsen (ya da saldırmazsan) gemi kaybolur.'), 900); } break;
         case 'sink': setTimeout(() => SND.play('sink'), 900); break;
         case 'blockade': SND.play('cannon'); break;
         case 'shield': SND.play('shield'); this.toast((e.why || 'Kalkan') + ' saldırıyı engelledi!'); break;
@@ -152,6 +169,7 @@
           else if (e.p !== this.me) this.toast(name + ' ' + e.stage + '. aşamaya geçti: ' + R.STAGE_NAMES[e.stage]);
           break;
         case 'turn': if (e.p === this.me) SND.play('bell'); break;
+        case 'blockadeEnd': if (e.p === this.me) this.battleBanner('⛓ Abluka süren doldu: gemin bir sonraki turunda rakip kıyısından ayrılmazsa batar!'); else { const pt = v.structures.find(x => x.id === e.port); this.battleBanner('⛓ ' + name + ' kaptanın ablukası bitti' + (pt && pt.owner === this.me ? ': iskelen yeniden serbest.' : '.')); } break;
         case 'timeout': this.toast(e.p === this.me ? '⏱ Hamle süren doldu, sıra geçti.' : '⏱ ' + this.view.players[e.p].name + ' kaptanın süresi doldu.', e.p === this.me ? 'err' : ''); break;
       }
     });
@@ -408,19 +426,21 @@
 
   // ------------------------------------------------------------------ harita etkileşimi (kaydırma, yakınlaştırma, dokunma)
   GameUI.prototype.bindCanvas = function () {
-    const cv = $('#board'), pts = new Map(); let pinch = null, moved = false, start = null;
+    const cv = $('#board'), pts = new Map(); let pinch = null, moved = false, start = null, vel = { x: 0, y: 0, t: 0 };
     cv.addEventListener('pointerdown', e => {
       cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 1) { moved = false; start = { x: e.clientX, y: e.clientY }; }
+      if (pts.size === 1) { moved = false; start = { x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' }; vel = { x: 0, y: 0, t: performance.now() }; cancelAnimationFrame(this._glide); }
       if (pts.size === 2) { const [a, b] = Array.from(pts.values()); pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) }; moved = true; }
     });
     cv.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId) || this.dragging) return; const prev = pts.get(e.pointerId); const cur = { x: e.clientX, y: e.clientY }; pts.set(e.pointerId, cur);
       if (pts.size === 2 && pinch) { const [a, b] = Array.from(pts.values()); const d = Math.hypot(a.x - b.x, a.y - b.y); const r = cv.getBoundingClientRect(); this.board.zoomAt(d / pinch.d, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top); pinch.d = d; return; }
-      if (pts.size === 1) { if (!moved && Math.hypot(cur.x - start.x, cur.y - start.y) > 7) moved = true; if (moved) { this.board.pan(cur.x - prev.x, cur.y - prev.y); this.closeRadial(); } }
+      if (pts.size === 1) { if (!moved && Math.hypot(cur.x - start.x, cur.y - start.y) > (start.touch ? 14 : 7)) moved = true; if (moved) { const now = performance.now(), dt = Math.max(1, now - vel.t); vel = { x: (cur.x - prev.x) / dt, y: (cur.y - prev.y) / dt, t: now }; this.board.pan(cur.x - prev.x, cur.y - prev.y); this.closeRadial(); } }
     });
     const up = e => { if (!pts.has(e.pointerId)) return; pts.delete(e.pointerId); if (pts.size < 2) pinch = null;
-      if (pts.size === 0 && !moved) { const r = cv.getBoundingClientRect(); this.tap(e.clientX - r.left, e.clientY - r.top, e.clientX, e.clientY); } };
+      if (pts.size === 0 && !moved) { const r = cv.getBoundingClientRect(); this.tap(e.clientX - r.left, e.clientY - r.top, e.clientX, e.clientY); }
+      // Parmağı kaldırınca harita hafifçe kaymaya devam eder
+      else if (pts.size === 0 && moved && !pinch && performance.now() - vel.t < 80 && Math.hypot(vel.x, vel.y) > 0.25) { let vx = vel.x * 16, vy = vel.y * 16; const step = () => { vx *= 0.9; vy *= 0.9; if (Math.hypot(vx, vy) < 0.4) return; this.board.pan(vx, vy); this._glide = requestAnimationFrame(step); }; this._glide = requestAnimationFrame(step); } };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', e => { pts.delete(e.pointerId); pinch = null; });
     cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(); this.board.zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
     const mm = $('#minimap');
@@ -444,13 +464,16 @@
   };
   GameUI.prototype.tap = function (sx, sy, cx, cy) {
     if (!this.view) return; this.closeInfo();
-    const ship = this.board.shipAtScreen(sx, sy), cell = this.board.cellAt(sx, sy);
+    const ship = this.board.shipAtScreen(sx, sy); let cell = this.board.cellAt(sx, sy);
+    // Parmak ışıklı alanın biraz dışına denk geldiyse en yakın ışıklı alanı seç
+    if (this.mode && this.mode.hl && !ship && !this.mode.hl[cell]) { let best = null, bd = 34; Object.keys(this.mode.hl).forEach(c => { if (!this.mode.hl[c]) return; const q = this.board.cellScreen(+c); const d = Math.hypot(q.x - sx, q.y - sy); if (d < bd) { bd = d; best = +c; } }); if (best != null) cell = best; }
     // Kart hazırdayken kendi gemine dokunduysan ve gemi kartın hedefi değilse: kart bırakılır, gemi komutu açılır
     if (this.mode && this.mode.kind === 'aim' && ship && ship.owner === this.me && !(this.mode.hs && this.mode.hs[ship.id])) { this.clearMode(); this.toast('Kart eline geri kondu; gemi seçildi.'); }
     else if (this.mode && this.mode.kind === 'ship' && ship && ship.owner === this.me && ship.id !== this.mode.ship) { this.clearMode(); }
     if (this.mode && this.mode.tap) { this.mode.tap(cell, ship); return; }
     if (!$('#radial').classList.contains('hidden')) { this.closeRadial(); return; }
     if (ship) { if (ship.owner === this.me && this.myTurn()) this.shipCommand(ship, cx, cy); else this.shipMenu(ship, cx, cy); return; }
+    { const stc = R.structAt(this.view, cell); if (stc && stc.type === 'liman' && this.view.ships.some(x => x.blockading === stc.id)) { if (stc.owner === this.me) return this.blockInfo('port'); return this.toast('Bu iskele abluka altında: sahibi buradan gemi üretemez ve denize açamaz. Abluka yapan gemi batarsa ya da ayrılırsa kalkar.'); } }
     if (cell >= 0) { const st = R.structAt(this.view, cell); if (st) { if (st.type === 'liman' && st.owner === this.me && this.myTurn()) { const waiting = this.view.ships.filter(s => s.inPort === st.id); if (waiting.length) { this.shipCommand(waiting[0], cx, cy); return; } } this.structInfo(st, cx, cy); } }
   };
 
@@ -497,7 +520,7 @@
   };
   GameUI.prototype.shipInfo = function (sh, cx, cy) {
     const v = this.view, o = v.players[sh.owner];
-    this.info(`<h4>${esc(o.name)} kaptanın gemisi</h4>Dayanıklılık: <b>${sh.hp}/${R.SHIP_HP}</b><br>${sh.cell == null ? 'Limanda bekliyor.' : 'Denizde.'}${sh.shield ? '<br>Filo Koruması: bir sonraki deniz saldırısına karşı korunuyor.' : ''}${sh.safe ? '<br>Güvenli Geçiş: engelleme kartlarından korunuyor.' : ''}${sh.frozen ? '<br><b>Deniz Ablukası:</b> sonraki deniz hamlesini yapamaz.' : ''}${sh.slow ? '<br><b>Gemi Engeli:</b> sonraki hareketinde en fazla 1 birim.' : ''}${sh.blockading != null ? '<br>Bir limanı abluka altında tutuyor.' : ''}${sh.mustRetreat && sh.blockading == null ? '<br><b>Rakip kıyısında:</b> sahibi bir sonraki turunda geri çekmezse gemi kaybedilir (−5).' : ''}`, cx, cy);
+    this.info(`<h4>${esc(o.name)} kaptanın gemisi</h4>Can: <b>${sh.hp}/${R.SHIP_HP}</b> — ${sh.hp <= 1 ? '<b style="color:#9b2a1f">bir isabet daha alırsa batar!</b>' : sh.hp + ' isabette batar.'}${sh.mustRetreat && sh.blockading == null ? '<br><b style="color:#9b2a1f">⟲ Rakip kıyısında:</b> sahibinin sonraki turunda geri çekilmezse kaybedilir.' : ''}${sh.frozen ? '<br>⛓ Kilitli: bu tur hareket edemez.' : ''}${sh.blockading != null ? '<br>⛓ Abluka yapıyor: ' + (sh.blockadeLeft || R.BLOCKADE_TURNS) + ' tur kaldı. Süre bitince gemi sonraki turunda kıyıdan ayrılmazsa batar.' : ''}<br>${sh.cell == null ? 'Limanda bekliyor.' : 'Denizde.'}${sh.shield ? '<br>Filo Koruması: bir sonraki deniz saldırısına karşı korunuyor.' : ''}${sh.safe ? '<br>Güvenli Geçiş: engelleme kartlarından korunuyor.' : ''}${sh.frozen ? '<br><b>Deniz Ablukası:</b> sonraki deniz hamlesini yapamaz.' : ''}${sh.slow ? '<br><b>Gemi Engeli:</b> sonraki hareketinde en fazla 1 birim.' : ''}${sh.blockading != null ? '<br>Bir limanı abluka altında tutuyor.' : ''}${sh.mustRetreat && sh.blockading == null ? '<br><b>Rakip kıyısında:</b> sahibi bir sonraki turunda geri çekmezse gemi kaybedilir (−5).' : ''}`, cx, cy);
   };
   GameUI.prototype.structInfo = function (st, cx, cy) {
     const v = this.view, o = v.players[st.owner], nm = { ev: 'Ev', yol: 'Yol', liman: 'Liman', tersane: 'Tersane' }[st.type];
@@ -728,7 +751,7 @@
     if (c.reactive) return c.name + ' bir tepki kartıdır: elden oynanmaz. Sana saldırıldığında kullanmak isteyip istemediğin sorulur.';
     if (v.reaction) return 'Savunma kararı bekleniyor.';
     if (!this.myTurn()) return 'Sıra sende değil.';
-    if (t.cardUsed) return 'Bir turda yalnızca bir strateji kartı kullanabilirsin.';
+    if (c.free ? t.freeUsed : t.cardUsed) return c.free ? 'Bu tur zaten hamle harcamayan bir kart kullandın.' : 'Bu tur zaten bir strateji kartı kullandın. (Hızlı İnşaat gibi hamle harcamayan kartlar bu sınıra dahil değil.)';
     if (p.fx.cardBlocked) return 'Tedarik Kesintisi: bu tur gelişim kartı kullanamazsın.';
     if (t.drawnAfterBase && t.drawnKey === k) return 'Temel hamleden sonra çektiğin kartı aynı tur kullanamazsın.';
     if (!c.free && t.actions <= 0) return 'Bu tur temel hamleni yaptın.';
@@ -897,10 +920,10 @@
   };
   GameUI.prototype.performDraw = function (c, top, discard) {
     this.animating = true; const before = this.view.players[this.me].hand.slice(); if (discard) before.splice(before.indexOf(discard), 1);
-    const W = window.innerWidth, H = window.innerHeight; const cw = Math.min(200, W * 0.3), ch = cw * 1.48;
+    const W = window.innerWidth, H = window.innerHeight; const cw = Math.min(200, W * 0.3, (H - 70) / 1.48), ch = cw * 1.48;
     // ekranın ortasına doğru hareket et ve büyü
     c.style.transition = 'left .45s cubic-bezier(.2,.8,.2,1), top .45s cubic-bezier(.2,.8,.2,1), width .45s, height .45s, transform .45s';
-    c.style.left = (W / 2 - cw / 2) + 'px'; c.style.top = (H / 2 - ch / 2 - 20) + 'px'; c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.transform = 'none';
+    c.style.left = (W / 2 - cw / 2) + 'px'; c.style.top = Math.max(8, H / 2 - ch / 2 - 20) + 'px'; c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.transform = 'none';
     const fail = (msg) => { c.remove(); top.style.visibility = ''; this.animating = false; if (msg) this.toast(msg, 'err'); };
     this.send(discard ? { type: 'draw', discard } : { type: 'draw' }).then(r => {
       if (!r.ok) return fail();
@@ -924,7 +947,7 @@
     setTimeout(() => { g.animate([{ opacity: 0 }, { opacity: 1 }, { opacity: 0.4 }], { duration: 900, fill: 'forwards' }); this.particles(r.left + cw / 2, r.top + ch / 2, glow, cat); SND.play(cat === 'saldiri' ? 'cannon' : cat === 'savunma' ? 'shield' : cat === 'denizcilik' ? 'splash' : 'reward'); }, 350);
     setTimeout(() => {
       // oyuncunun eline yerleş
-      const slot = document.querySelector(`.hand-card[data-card="${k}"]`); const tr = slot ? slot.getBoundingClientRect() : { left: window.innerWidth - 300, top: window.innerHeight - 160, width: 112, height: 166 };
+      const slot = document.querySelector(`.hand-card[data-card="${k}"]`) || document.querySelector('.hand-pack .hp-fan') || document.querySelector('.hand-pack'); const tr = slot ? slot.getBoundingClientRect() : { left: window.innerWidth - 300, top: window.innerHeight - 160, width: 112, height: 166 };
       f.getAnimations().forEach(a => a.cancel()); f.style.transform = 'rotateY(180deg)';
       f.style.transition = 'left .5s cubic-bezier(.4,.1,.3,1), top .5s cubic-bezier(.4,.1,.3,1), width .5s, height .5s'; f.style.left = tr.left + 'px'; f.style.top = tr.top + 'px'; f.style.width = tr.width + 'px'; f.style.height = tr.height + 'px'; f.style.setProperty('--fs', (tr.width / 112).toFixed(2));
       g.remove(); SND.play('cardSlide');

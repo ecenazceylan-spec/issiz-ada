@@ -13,7 +13,7 @@
   function cardWhy(v, me, k) {
     const t = v.turn, p = v.players[me], c = R.CARDS[k];
     if (c.reactive) return 'Tepki kartı: sana saldırıldığında kullanmak isteyip istemediğin sorulur.';
-    if (t.cardUsed) return 'Bu tur zaten bir strateji kartı kullandın.';
+    if (c.free ? t.freeUsed : t.cardUsed) return c.free ? 'Bu tur zaten hamle harcamayan bir kart kullandın.' : 'Bu tur zaten bir strateji kartı kullandın.';
     if (p.fx.cardBlocked) return 'Tedarik Kesintisi: bu tur kart kullanamazsın.';
     if (t.drawnAfterBase && t.drawnKey === k) return 'Temel hamleden sonra çektiğin kartı bu tur kullanamazsın.';
     if (!c.free && t.actions <= 0) return 'Temel hamle hakkın kalmadı.';

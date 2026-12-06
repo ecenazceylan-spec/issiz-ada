@@ -417,7 +417,7 @@
     if (!cells.length) return; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
     cells.forEach(c => { const p = CENTERS[c]; if (!p) return; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
     const m = (pad || 1.6) * S, n = this.inner(); const w = x1 - x0 + m * 2, h = (y1 - y0 + m * 2) * K;
-    this.focus((x0 + x1) / 2, (y0 + y1) / 2, clamp(Math.min(n.w / w, n.h / h), this.minZoom(), 1.6));
+    this.focus((x0 + x1) / 2, (y0 + y1) / 2 - (pad && pad > 2 ? S * 0.5 : 0), clamp(Math.min(n.w / w, n.h / h), this.minZoom(), 1.6));
   };
   Board.prototype.focusIsland = function (i, z) { const isl = ALL_ISL[i]; const c = CENTERS[R.cellId(isl.c, isl.r)]; this.focus(c.x, c.y, z); };
   Board.prototype.pan = function (dx, dy) { this.camT = null; this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; this.clampCam(); };
@@ -475,6 +475,8 @@
       if (e.type === 'destroy') { this.blast(CENTERS[e.cell], now + delay + 400); this.label(CENTERS[e.cell], 'YIKILDI!', '#ff6a5a', now + delay + 650); }
       if (e.type === 'shield') this.label(CENTERS[e.cell] || { x: 0, y: 0 }, '🛡 SAVUNULDU', '#a8dcff', now + delay + 650, 2800);
       if (e.type === 'blockade') { const pt = view.structures.find(s => s.id === e.port); if (pt) this.label(this.portTip(pt.cell), '⛓ ABLUKA', '#ffd27a', now + delay + 300); }
+      if (e.type === 'blockadeEnd') { const p = shipPos[e.ship]; if (p) this.label(p, '⛓ ABLUKA BİTTİ', '#ffd27a', now + delay + 200, 2600); }
+      if (e.type === 'freeze') { const p = shipPos[e.ship]; if (p) { this.ring(p, e.slow ? '#c8e07a' : '#ff9a6a'); this.label(p, e.slow ? '🐢 YAVAŞLADI' : '⛓ KİLİTLENDİ', '#ffd27a', now + delay + 300, 2800); } }
       if (e.type === 'hit') { const p = shipPos[e.ship]; if (p) { this.boom(p, now + delay + 650); } }
       if (e.type === 'sink') {
         const ps = (prev && prev.ships.find(s => s.id === e.ship)); const pos = shipPos[e.ship] || (ps && ps.cell != null ? CENTERS[ps.cell] : null) || (e.cell != null ? CENTERS[e.cell] : null);
@@ -643,6 +645,8 @@
           for (let k = 0; k < R.SHIP_HP; k++) { x.fillStyle = k < sh.hp ? (sh.hp === 1 ? '#e0603a' : '#6fcf5a') : 'rgba(80,60,40,.6)'; x.fillRect(bx0 + k * (bw / R.SHIP_HP) + (k ? 1 : 0), by, bw / R.SHIP_HP - 1, bh); } }
         const guarded = sh.shield || (this.view.players[sh.owner].fx && this.view.players[sh.owner].fx.guard);
         if (guarded) { x.strokeStyle = `rgba(150,210,255,${0.5 + Math.sin(t * 3) * 0.2})`; x.lineWidth = 2; x.beginPath(); x.arc(p.x, p.y - 20 * s, 42 * s, Math.PI * 1.05, Math.PI * 1.95); x.stroke(); }
+        if (sh.frozen || sh.slow || sh.blockading != null || (sh.mustRetreat && sh.cell != null)) { const tag = sh.blockading == null && !sh.frozen && !sh.slow ? (sh.retreatTurn < this.view.turn.n ? '⟲ bu tur dönmeli!' : '⟲ rakip kıyısında') : sh.frozen ? '⛓ kilitli' : sh.slow ? '🐢 yavaş' : '⛓ abluka · ' + (sh.blockadeLeft || R.BLOCKADE_TURNS) + ' tur'; const fs = Math.max(10, 12 * s); x.font = `700 ${fs}px Georgia, serif`; x.textAlign = 'center'; const tw = x.measureText(tag).width + 10; const ty = by - 8 * Math.max(1, s);
+          x.fillStyle = sh.blockading == null && !sh.frozen && !sh.slow ? (sh.retreatTurn < this.view.turn.n ? 'rgba(170,30,10,.92)' : 'rgba(110,60,10,.88)') : sh.blockading != null && !sh.frozen ? 'rgba(120,20,10,.85)' : 'rgba(20,30,60,.85)'; x.fillRect(p.x + 6 * s - tw / 2, ty - fs, tw, fs + 5); x.fillStyle = '#ffe6a8'; x.fillText(tag, p.x + 6 * s, ty); }
         if (sh.mustRetreat && sh.blockading == null) { x.fillStyle = '#ff5a3a'; x.font = `bold ${Math.max(11, 14 * s)}px sans-serif`; x.textAlign = 'center'; x.fillText('⟲', p.x + 30 * s, by + 4); }
         return; }
       if (it.ghost) { const g = it.ghost, c = CENTERS[g.cell], p = this.w2s(c.x, c.y), col = g.color || '#fff';

@@ -197,7 +197,7 @@ function stage3(seed) {
   R.apply(s, 0, { type: 'endTurn' }); P(s, 1).hand = ['s3_filo_korumasi']; R.apply(s, 1, { type: 'card', card: 's3_filo_korumasi', params: { ship: 901 } }); R.apply(s, 1, { type: 'endTurn' });
   R.apply(s, 0, { type: 'attack', ship: 900, target: 901 }); ok(s.ships[1].hp === 1 && P(s, 0).penaltySkip === 1, 'Filo Koruması deniz saldırısını engeller');
   s = stage3(58); R.apply(s, 0, { type: 'attack', ship: 900, target: 901 }); endRound(s); const a0 = P(s, 0).score, b0 = P(s, 1).score;
-  R.apply(s, 0, { type: 'attack', ship: 900, target: 901 }); ok(!s.ships.some(x => x.id === 901) && P(s, 0).score === a0 + 2 && P(s, 1).score === b0 - 5, 'batırma +2 / −5');
+  R.apply(s, 0, { type: 'attack', ship: 900, target: 901 }); ok(!s.ships.some(x => x.id === 901) && P(s, 0).score === a0 + 3 && P(s, 1).score === b0 - 5, 'batırma +2 ve isabet +1 / −5');
   s = stage3(59); P(s, 0).hand = ['s3_filo_hareketi']; s.ships.push({ id: 902, owner: 0, hp: 2, cell: R.MAP.zone[P(s, 0).island].find(c => !R.shipAt(s, c)), inPort: null, shield: 0, frozen: 0, slow: 0, safe: 0, mustRetreat: false, retreatTurn: 0, blockading: null });
   const m1 = +Object.keys(R.reachable(s, s.ships[0], 2))[0]; const m2 = +Object.keys(R.reachable(s, s.ships[2], 2)).find(c => +c !== m1);
   ok(R.apply(s, 0, { type: 'card', card: 's3_filo_hareketi', params: { moves: [{ ship: 900, cell: m1 }, { ship: 902, cell: m2 }] } }).ok, 'Filo Hareketi: iki gemi');
@@ -206,9 +206,10 @@ function stage3(seed) {
 {
   const s = stage2(61); s.players.forEach(p => { p.stage = 3; });
   const pc = R.buildableCells(s, 0, 'liman')[0]; s.structures.push({ id: 700, owner: 0, type: 'liman', cell: pc, damaged: false, pending: false, shield: 0 }); s.structures.push({ id: 701, owner: 0, type: 'tersane', cell: R.buildableCells(s, 0, 'tersane')[0], damaged: false, pending: false, shield: 0 }); P(s, 0).score += 6;
-  P(s, 0).hand = ['s3_hizli_gemi_uretimi', 's3_deniz_kesfi'];
+  P(s, 0).hand = ['s3_hizli_gemi_uretimi', 's3_deniz_kesfi']; P(s, 0).fx.cardBlocked = 0;
   ok(R.apply(s, 0, { type: 'card', card: 's3_hizli_gemi_uretimi', params: {} }).ok && s.ships.length === 1 && s.turn.actions === 1, 'Hızlı Gemi Üretimi ana hamle harcamaz');
-  ok(!R.apply(s, 0, { type: 'card', card: 's3_deniz_kesfi', params: {} }).ok, 'turda tek strateji kartı');
+  ok(!R.apply(s, 0, { type: 'card', card: 's3_hizli_gemi_uretimi', params: {} }).ok, 'hamlesiz kart turda bir kez');
+  { const w = R.clone(s); ok(R.apply(w, 0, { type: 'card', card: 's3_deniz_kesfi', params: {} }).ok, 'hamlesiz karttan sonra ana hamle olarak bir kart daha oynanabilir'); }
   R.apply(s, 0, { type: 'endTurn' }); R.apply(s, 1, { type: 'endTurn' }); const before = cardTotal(s);
   ok(R.apply(s, 0, { type: 'card', card: 's3_deniz_kesfi', params: {} }).ok && s.choice && s.choice.options.length === 2, 'Deniz Keşfi: 2 kart gösterilir');
   ok(!R.apply(s, 0, { type: 'draw' }).ok, 'seçim beklerken kart çekilmez');
@@ -268,5 +269,17 @@ for (const n of [2, 3, 4]) for (let seed = 1; seed <= 12; seed++) {
   stats.push({ n, own: Math.ceil(s.turn.n / n), cards: s.players.reduce((t, p) => t + p.stats.kart, 0), odul: s.players.reduce((t, p) => t + p.stats.odul, 0), ceza: s.players.reduce((t, p) => t + p.stats.ceza, 0), atk: s.players.reduce((t, p) => t + p.stats.basariliSaldiri, 0) });
 }
 [2, 3, 4].forEach(n => { const g = stats.filter(x => x.n === n); const avg = k => (g.reduce((t, x) => t + x[k], 0) / g.length).toFixed(1); console.log(`${n} oyuncu: kazananın turu ort ${avg('own')}, kart ${avg('cards')}, ödül ${avg('odul')}, ceza ${avg('ceza')}, başarılı saldırı/sabotaj ${avg('atk')}`); });
+// --- Abluka süresi
+{
+  const s = game(2, 81); const me = P(s, 0), op = P(s, 1); me.stage = 3;
+  const pc = R.MAP.coast[op.island].find(c => R.neighbors(c).some(n => R.isSea(n)));
+  s.structures.push({ id: 950, owner: 1, type: 'liman', cell: pc, damaged: false, pending: false, shield: 0 });
+  s.ships.push({ id: 951, owner: 0, hp: 2, cell: R.neighbors(pc).find(n => R.isSea(n)), inPort: null, shield: 0, frozen: 0, slow: 0, safe: 0, mustRetreat: true, retreatTurn: s.turn.n, blockading: null });
+  ok(R.apply(s, 0, { type: 'blockade', ship: 951, port: 950 }).ok && s.ships[0].blockadeLeft === R.BLOCKADE_TURNS, 'abluka ' + R.BLOCKADE_TURNS + ' tur sürer');
+  R.apply(s, 0, { type: 'endTurn' }); R.apply(s, 1, { type: 'endTurn' }); ok(s.ships[0].blockading === 950, '1 tur sonra abluka sürüyor');
+  R.apply(s, 0, { type: 'endTurn' }); ok(s.ships[0].blockading == null && s.ships[0].mustRetreat, 'süre dolunca abluka kalkar, gemi geri çekilmeli');
+  R.apply(s, 1, { type: 'endTurn' }); ok(!R.apply(R.clone(s), 0, { type: 'blockade', ship: 951, port: 950 }).ok, 'süresi dolan gemi aynı yerde yeniden abluka kuramaz');
+  R.apply(s, 0, { type: 'endTurn' }); ok(!s.ships.some(x => x.id === 951), 'süresinde geri dönmeyen gemi batar');
+}
 console.log(`\nGEÇEN: ${pass}  KALAN: ${fail}`);
 if (fail) { console.log('Başarısız:\n - ' + failures.join('\n - ')); process.exit(1); }

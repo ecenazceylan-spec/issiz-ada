@@ -103,7 +103,7 @@ Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0
 ## Deniz savaşı ve oyun süresi (güncelleme)
 - **Gemiye tek dokunuş:** gemine dokununca gidebileceği yerler mavi, saldırabileceği hedefler kırmızı ışıklanır. Ayrı menü yok.
 - **Kıyı saldırısı (yeni):** 3. aşamada gemin rakip adanın kıyısına yanaşınca hemen yanındaki ev, yol, iskele ya da tersaneye ateş açabilir (ana hamle). Savunulmazsa yapı hasar alır, saldıran +2 puan kazanır. Güçlü Savunma, Koruma Kalkanı ve Kıyı Savunması bu saldırıya karşı da geçerlidir. Saldırı yapan gemi rakip kıyısında bir tur daha kalabilir.
-- **Gemi menzili:** bir hamlede 2 yerine **3** deniz birimi.
+- **Gemi menzili:** bir hamlede en fazla **2** deniz birimi.
 - **Filo sınırı:** her kaptanın en fazla **4** gemisi olabilir (gemi üreterek hızla puan toplamayı sınırlar).
 - **Zafer puanı:** 50. Saldırı kartları çoğaltıldı (Yapı Sabotajı 4'er, Yol Engeli, İnşaat Gecikmesi, Deniz Ablukası, Liman Baskını, Gemi Engeli 3'er).
 - **Hamle süresi:** her hamle için 30 saniye. Süre dolarsa sıra kendiliğinden geçer. Yerel oyunda Ayarlar'dan kapatılabilir; eğitimde süre yoktur.
@@ -118,3 +118,12 @@ Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0
 - Gemi saldırısında kamera olaya kayar, toplar ve patlama büyük görünür; hedefin üstünde İSABET / HASAR / BATTI / SAVUNULDU yazar; üstte kim kime saldırdı yazar.
 - Saldırın bir savunmaya (Kıyı Savunması, Koruma Kalkanı, Filo Koruması, Güçlü Savunma) takılırsa, saldırıdan sonra hangi savunmanın olduğu ve sonucu yazılır.
 - Puanın düştüğünde ekranın sol üstünde nedeni yazar (ör. “−2 puan · Ev yapın hasar gördü · Kaptan Lodos, Yapı Sabotajı kartıyla”).
+
+## Hamlesiz kartlar, abluka ve batma (güncelleme)
+- Hamle harcamayan kartlar (Hızlı İnşaat, Hızlı Gemi Üretimi) "turda tek strateji kartı" sınırına sayılmaz: ardından ana hamle olarak bir kart daha oynanabilir ya da yapı kurulabilir.
+- Gemi menzili 2. Gemi rakip adanın **kıyı sularına** girince o adadaki her hasarsız yapıya ateş açabilir.
+- Abluka/Deniz Ablukası olunca ekranda ne olduğu yazar; ablukaya uğrayan kaptana ablukanın etkisi ve nasıl kalkacağı anlatılır. Kilitli gemilerin üstünde “⛓ kilitli”, ablukadaki gemide “⛓ abluka” yazar.
+- **Gemi batması:** her geminin 2 canı vardır; rakip gemiden her başarılı atış 1 can götürür, canı biten gemi batar (batıran +2, kaybeden −5). Rakip kıyısına giren gemi sahibinin sonraki turunda geri çekilmezse kaybedilir. Hasarlı gemi onarılamaz.
+- **Saldırı puanı:** yapıya başarılı saldırı (Yapı Sabotajı, kıyı saldırısı, Liman Baskını) +2; rakip gemiye her isabet +1 (batırınca ayrıca +2); Yol Engeli, İnşaat Gecikmesi, Deniz Ablukası, Gemi Engeli ve abluka kurmak +1. Savunulan saldırı puan getirmez.
+- **Batma uyarısı:** gemin 1 canına düşünce ve rakip kıyısında kaldığı için batmak üzereyken ekranda uyarı çıkar, nasıl kurtarılacağı yazar.
+- **Abluka süresi:** abluka 2 tur sürer (gemide “⛓ abluka · N tur” yazar), sonra kendiliğinden kalkar. Süre dolunca abluka yapan gemi, sahibinin bir sonraki turunda rakip kıyısından ayrılmazsa batar (−5); aynı gemi kıyıdan ayrılmadan yeniden abluka kuramaz.

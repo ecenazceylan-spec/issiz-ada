@@ -863,3 +863,16 @@ body.aiming #hand .hand-card { transition: transform .25s; }
 .token-seal.kesif { background: radial-gradient(circle at 40% 35%, #d8f0ff, #5aa0d8 45%, #1d4a7a 80%); color: #fff; box-shadow: 0 0 0 3px #10304f, 0 0 18px rgba(120,190,255,.8); }
 @media (max-height: 460px) and (orientation: landscape) { .turn-hint { right: 110px; bottom: calc(var(--tray-h) + 4px); max-width: 46vw; font-size: 11.5px; padding: 4px 22px 4px 8px; } }
 @media (orientation: portrait) and (max-width: 600px) { .turn-hint { right: 6px; left: 46px; bottom: calc(var(--tray-h) + 4px); max-width: none; font-size: 11.5px; padding: 4px 22px 4px 8px; } }
+/* Turu bitir ipucu: kartların üstüne değil, zilin hemen yanına */
+.turn-hint { right: calc(110px + var(--safe-r)); bottom: calc(var(--tray-h) + 6px + var(--safe-b)); max-width: 280px; }
+@media (max-height: 500px), (max-width: 600px) {
+  .turn-hint { left: auto !important; right: calc(4px + var(--safe-r)) !important; bottom: calc(var(--tray-h) + 2px + var(--safe-b)) !important; max-width: 46vw !important; font-size: 11px !important; padding: 3px 9px !important; border-radius: 12px; white-space: nowrap; }
+  .turn-hint i { display: none; }
+  /* Eğitim kutusu: dar ve küçük, adayı kapatmasın */
+  .guide { max-width: min(300px, 40vw) !important; right: auto !important; }
+  .guide-bubble { font-size: 11px !important; line-height: 1.3 !important; padding: 5px 7px !important; max-height: 40vh !important; }
+  .guide-portrait { width: 32px !important; height: 32px !important; }
+  .guide-btns .mini-btn { font-size: 10px !important; padding: 2px 7px !important; }
+}
+@media (orientation: portrait) and (max-width: 600px) { .guide { max-width: 78vw !important; } }
+@media (max-height: 500px) and (orientation: landscape) { .goals { top: calc(4px + var(--safe-t)) !important; bottom: auto !important; right: calc(4px + var(--safe-r)) !important; } }

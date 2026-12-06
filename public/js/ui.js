@@ -204,7 +204,8 @@
     const canDraw = !t.drawn && !t.cardUsed && !(v.choice && v.choice.p === this.me);
     const freeCard = p.hand.some(k => R.CARDS[k].free && !this.cardUseReason(k));
     const done = this.myTurn() && t.actions <= 0 && !p.tokens.length && !freeCard && v.winner == null;
-    hint.innerHTML = done ? (canDraw ? 'Bu turun ana hamlesini yaptın. İstersen <b>1 kart çek</b>, sonra <b>Turu Bitir</b>’e bas.' : 'Bu tur hamle hakkın bitti. Sıra geçsin diye <b>Turu Bitir</b>’e bas.') + '<i>➜</i>' : '';
+    const sm = innerHeight < 500 || innerWidth < 600;
+    hint.innerHTML = done ? (sm ? (canDraw ? 'Kart çekebilir ya da' : 'Hamlen bitti:') + ' <b>Turu Bitir</b> ➜' : (canDraw ? 'Bu turun ana hamlesini yaptın. İstersen <b>1 kart çek</b>, sonra <b>Turu Bitir</b>’e bas.' : 'Bu tur hamle hakkın bitti. Sıra geçsin diye <b>Turu Bitir</b>’e bas.') + '<i>➜</i>') : '';
     hint.classList.toggle('hidden', !done);
   };
   GameUI.prototype.checkChoice = function () {
@@ -499,10 +500,13 @@
       const ok = cell >= 0 && valid[cell] != null; g.style.transform = `scale(${ok ? 1.12 : 1}) rotate(${ok ? 0 : -6}deg)`;
       this.board.ghost = cell >= 0 && R.MAP.terrain[cell] === v.players[this.me].island ? { type, cell, valid: ok, color: this.myColor() } : null; return { cell, ok }; };
     let last = move(e.clientX, e.clientY); this.dragging = true; SND.play('click');
-    const mv = ev => { last = move(ev.clientX, ev.clientY); };
+    const sx0 = e.clientX, sy0 = e.clientY; let far = false;
+    const mv = ev => { if (Math.hypot(ev.clientX - sx0, ev.clientY - sy0) > 12) far = true; last = move(ev.clientX, ev.clientY); };
     const upFn = ev => {
       document.removeEventListener('pointermove', mv); document.removeEventListener('pointerup', upFn); document.removeEventListener('pointercancel', upFn);
       this.dragging = false; this.board.ghost = null; if (!placing) this.board.hl = {}; else this.board.hl = this.mode ? this.mode.hl : {};
+      // Kısa dokunuş: sürüklemeden kurma — önce minyatüre, sonra adadaki parlayan alana dokun
+      if (!far) { g.remove(); this.tapMini(type, valid, placing); return; }
       if (last.ok) {
         g.remove();
         if (placing) { this.mode.add(type, last.cell); return; }
@@ -515,6 +519,17 @@
     document.addEventListener('pointermove', mv); document.addEventListener('pointerup', upFn); document.addEventListener('pointercancel', upFn);
   };
 
+  GameUI.prototype.tapMini = function (type, valid, placing) {
+    if (placing) { this.toast('Adanda parlayan bir alana dokun.'); return; }
+    if (type === 'gemi') { this.send({ type: 'produce' }); return; }
+    const name = TYPE_NAME[type] === 'Liman' ? 'İskele' : TYPE_NAME[type];
+    if (!Object.keys(valid).length) { this.toast(name + ' için adanda boş uygun alan yok.', 'err'); return; }
+    this.setMode({ kind: 'build', text: name + ' kur: adanda parlayan bir alana dokun', hl: valid, tap: cell => {
+      if (valid[cell] == null) { this.toast('Parlayan alanlardan birine dokun ya da “İptal”e bas.', 'err'); return; }
+      this.clearMode(); this.send({ type: 'build', kind: type, cell });
+    } });
+    this.renderInventory(); setTimeout(() => this.focusHome(), 60);
+  };
   // ------------------------------------------------------------------ kart: inceleme / sürükleme / hedef
   // ------------------------------------------------------------------ paneller ve kamera: ada panellerin altında kalmasın
   GameUI.prototype.updateInsets = function () {

@@ -334,20 +334,20 @@
     const force = fn => { fn(st()); ctrl.emit([]); };
     this.steps = [
       { t: 'Hoş geldin kaptan! Ben Kaptan Rüzgâr. Oyuna başlamadan önce sana kısaca nasıl oynandığını göstereceğim. İstersen aşağıdaki <b>“Eğitimi Geç”</b> düğmesiyle doğrudan oyuna geçebilirsin.<br>Burası <b>senin adan</b>. Ortadaki Issız Ada kimsenin değildir, gemiler onun üzerinden geçemez.', next: true, focus: true },
-      { t: 'Her turda <b>bir temel hamle</b> yaparsın. Masadaki <b>Ev</b> minyatürünü tut ve adana sürükle. Uygun alanlar altın renkle parlar.', arrow: at('.mini[data-type="ev"]'), until: a => a.type === 'build' && a.kind === 'ev' },
+      { t: 'Her turda <b>bir temel hamle</b> yaparsın. Alttaki <b>Ev</b> minyatürüne dokun, sonra adanda <b>parlayan bir alana dokun</b>. (Sürükleyerek de kurabilirsin.)', arrow: at('.mini[data-type="ev"]'), until: a => a.type === 'build' && a.kind === 'ev' },
       { t: 'Harika! İlk evin yükseldi ve <b>+2 puan</b> kazandın. Puanın üstteki kaptan panelinde görünür.', arrow: at('.pl.me .score'), next: true },
       { t: 'Bu tur temel hamleni yaptın. Turu bitirmek için <b>gemi çanına</b> dokun.', arrow: at('#bell'), until: a => a.type === 'endTurn' },
-      { t: 'Rakip kaptan turunu geçti. Şimdi <b>Yol</b> minyatürünü adana sürükle. Yollar yapılarını birbirine bağlar (+1 puan).', arrow: at('.mini[data-type="yol"]'), until: a => a.type === 'build' && a.kind === 'yol' },
+      { t: 'Rakip turunu geçti. Şimdi <b>Yol</b>’a dokun, sonra adanda parlayan bir alana dokun (+1 puan).', arrow: at('.mini[data-type="yol"]'), until: a => a.type === 'build' && a.kind === 'yol' },
       { t: 'Çanı çalarak turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn' },
       { t: '<b>Kartlar hakkında üç kural:</b><br>1) Her turunda <b>isteğe bağlı olarak 1 kart</b> çekebilirsin; çekmek zorunda değilsin.<br>2) Elinde <b>en fazla 4 kart</b> tutabilirsin. Elin doluyken kart çekersen önce birini bırakırsın.<br>3) Bir strateji kartını kullanmak, o turun <b>ana hamlesi</b> yerine geçer: ya bir yapı kurarsın ya da bir kart oynarsın. (“Hamlesiz” yazan kartlar ana hamleni harcamaz.)', arrow: at('#hand'), next: true },
       { t: 'Şimdi kart çekme zamanı. Destenin en üstteki kartını <b>tut ve kendine doğru çek</b>. Yeterince çekmeden bırakırsan kart geri döner ve hakkın harcanmaz.', arrow: at('#deck'), until: a => a.type === 'draw' },
       { t: 'Kart döndü ve eline geçti: <b>Çifte İnşaat</b>. Bu tur ana hamlen olarak bu kartı kullan. Kartı elinden tut, <b>yukarı çekip bırak</b>; adanda alanlar ışıklanır. <b>Işıklı bir alana dokun</b>, yapı türünü seç; sonra ikinci alana dokun. Bir ev ve bir yol kurarsan 1. aşamayı tamamlarsın!', arrow: at('.hand-card[data-card="s1_cifte_insaat"]'), until: a => a.type === 'card' },
       { t: 'Kartta yazan hamle yapıldı: iki yapı birden kuruldu. Kart kullanmak bu turun <b>ana hamlesiydi</b>; artık başka yapı kuramazsın. Çanı çal.', arrow: at('#bell'), until: a => a.type === 'endTurn', after: () => { if (me().stage < 2) force(s => { const p = s.players[0]; const need = R.STAGE_GOALS[1]; const c = R.counts(s, 0); ['ev', 'yol'].forEach(k => { for (let n = c[k]; n < need[k]; n++) { const cell = R.buildableCells(s, 0, k)[0]; s.structures.push({ id: s.nextId++, owner: 0, type: k, cell, disabled: 0 }); p.score += R.POINTS[k]; } }); p.stage = 2; p.score += 2; }); } },
-      { t: '2. aşamadasın: <b>Yelkenlerin Yükselişi</b>! Şimdi <b>İskele</b> (liman) minyatürünü adanın denize bakan kıyısına sürükle.', arrow: at('.mini[data-type="liman"]'), until: a => a.type === 'build' && a.kind === 'liman' },
+      { t: '2. aşamadasın! <b>İskele</b>’ye dokun, sonra kıyıda parlayan bir alana dokun.', arrow: at('.mini[data-type="liman"]'), until: a => a.type === 'build' && a.kind === 'liman' },
       { t: 'Aşama geçişinde bir <b>Ödül kartı</b> çektin; ödüller hemen uygulanır. Şimdi turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn' },
-      { t: '<b>Tersane</b> minyatürünü iskelenin hemen yanına sürükle. Tersane gemi üretir.', arrow: at('.mini[data-type="tersane"]'), until: a => a.type === 'build' && a.kind === 'tersane' },
+      { t: '<b>Tersane</b>’ye dokun, sonra iskelenin yanında parlayan alana dokun. Tersane gemi üretir.', arrow: at('.mini[data-type="tersane"]'), until: a => a.type === 'build' && a.kind === 'tersane' },
       { t: 'Turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn' },
-      { t: 'İskele ve tersanen hazır. <b>Gemi</b> minyatürünü adana sürükle: tersanede yeni bir gemi inşa edilir (+5). Gemi önce limanda bekler.', arrow: at('.mini[data-type="gemi"]'), until: a => a.type === 'produce' },
+      { t: 'İskele ve tersanen hazır. <b>Gemi</b>’ye dokun: tersanede yeni bir gemi yapılır (+5). Gemi önce limanda bekler.', arrow: at('.mini[data-type="gemi"]'), until: a => a.type === 'produce' },
       { t: 'Turu bitir. Gemiyi denize açmak ayrı bir hamledir.', arrow: at('#bell'), until: a => a.type === 'endTurn' },
       { t: 'Limandaki <b>gemine dokun</b> ve <b>Denize Aç</b>’ı seç, sonra ışıklı deniz alanlarından birine dokun.', arrow: cellAt(() => { const s = myShip(); if (!s) return null; const pt = st().structures.find(x => x.id === s.inPort); return pt ? pt.cell : s.cell; }), until: a => a.type === 'launch' },
       { t: 'Gemin denizde! Turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn', after: () => force(s => { s.players[0].stage = 3; const sh = s.ships.find(x => x.owner === 0); const free = R.neighbors(sh.cell).find(n => R.isSea(n) && !R.shipAt(s, n)); s.players[1].hand = []; s.ships.push({ id: s.nextId++, owner: 1, hp: 1, cell: free, inPort: null, shield: 0, frozen: 0, slow: 0, safe: 0, mustRetreat: false, retreatTurn: 0, blockading: null }); }) },
@@ -357,6 +357,8 @@
     ];
     $('#guide').classList.remove('hidden', 'mini'); $('.guide-portrait').innerHTML = Art.portrait(2, 2);
     $('.guide-portrait').onclick = () => $('#guide').classList.toggle('mini'); $('.guide-portrait').title = 'Anlatımı küçült / aç';
+    // Telefonda oyuncu oyuna dokununca anlatım küçülür (yeni adımda yeniden açılır)
+    if (!app._guideAuto) { app._guideAuto = true; document.addEventListener('pointerdown', ev => { if (!app.tutorial || !(innerHeight < 500 || innerWidth < 600)) return; if (ev.target.closest('#guide')) return; if (ev.target.closest('#board, #tray, #hud')) $('#guide').classList.add('mini'); }, true); }
     $('#guide-skip').textContent = app.afterTutorial ? 'Eğitimi Geç, Oyuna Başla ›' : 'Eğitimi Geç';
     $('#guide-skip').onclick = () => app.finishTutorial(false);
     $('#guide-next').onclick = () => this.advance();

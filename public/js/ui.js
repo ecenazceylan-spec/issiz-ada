@@ -86,8 +86,12 @@
         case 'shieldUp': SND.play('shield'); break;
         case 'blocked': this.toast(name + ' kaptanın saldırısı başarısız oldu (' + e.why + ').', 'err'); break;
         case 'card': this.cardFlash(e); if (e.reactive) this.toast(name + ' tepki kartını kullandı: ' + R.CARDS[e.card].name, e.p === this.me ? '' : 'err'); else if (e.p === this.me) this.toast('✓ ' + R.CARDS[e.card].name + ' oynandı: ' + (CARD_DONE[e.card] || R.CARDS[e.card].text)); break;
-        case 'odul': if (!(e.p === this.me && events.some(x => x.type === 'stage' && x.p === e.p))) this.reveal(e.card, (e.p === this.me ? 'Ödül kartı: ' : name + ' · Ödül: ') + R.CARDS[e.card].name); SND.play('reward'); break;
-        case 'ceza': this.reveal(e.card, (e.p === this.me ? 'Ceza kartı: ' : name + ' · Ceza: ') + R.CARDS[e.card].name); SND.play('error'); break;
+        case 'odul': SND.play('reward');
+          if (e.p !== this.me) { this.toast('🎁 ' + name + ' bir Ödül kartı kazandı.'); break; }
+          if (!events.some(x => x.type === 'stage' && x.p === e.p)) this.reveal(e.card, 'Ödül kartı kazandın', events.some(x => x.type === 'blocked') ? 'Saldırıyı savunduğun için.' : 'Aşama atladığın için.', 'odul'); break;
+        case 'ceza': SND.play('error');
+          if (e.p !== this.me) { this.toast('⚠ ' + name + ' bir Ceza kartı çekti.'); break; }
+          this.reveal(e.card, 'Ceza kartı çektin', 'Saldırın savunulduğu için. Bir sonraki turunda ana hamle hakkını da kaybedersin.', 'ceza'); break;
         case 'destroy': SND.play('hit'); break;
         case 'bonus': SND.play('reward'); if (e.p === this.me) this.toast('Aşama Ödülü: +' + e.pts + ' puan'); break;
         case 'freeze': SND.play('shield'); break;
@@ -179,9 +183,19 @@
   GameUI.prototype.renderHand = function () {
     const box = $('#hand'); const p = this.view.players[this.me]; const hand = p.hand.slice();
     const key = hand.join(',') + '|' + (this.mode && this.mode.card || '') + '|' + (this.hiddenCard || '') + '|' + (this.myTurn() ? hand.map(k => this.cardUseReason(k) || !this.hasTargets(k) ? 0 : 1).join('') + ':' + this.view.version : '-');
-    if (box.dataset.k === key) return; box.dataset.k = key; box.innerHTML = '';
-    const n = hand.length, W = box.clientWidth || 400, cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-w')) || 112;
     const small = innerHeight < 500 || innerWidth < 600;
+    if (box.dataset.k === key + small) return; box.dataset.k = key + small; box.innerHTML = '';
+    box.classList.toggle('packed', small);
+    // Telefonda kartlar haritanın üstünü kapatmasın: tek bir "Kartların" destesi; dokununca büyük kart listesi açılır
+    if (small) {
+      if (!hand.length) return;
+      const can = this.myTurn() ? hand.filter(k => !(this.cardUseReason(k) || !this.hasTargets(k))).length : 0;
+      const b = el('button', 'hand-pack' + (this.mode && this.mode.card ? ' armed' : '') + (can ? ' can' : ''));
+      b.innerHTML = '<span class="hp-fan">' + hand.map((k, i) => `<span class="hp-c" style="--i:${i - (hand.length - 1) / 2}"><img src="${Art.cardImg(k)}" alt=""></span>`).join('') + '</span><span class="hp-lbl">' + (this.mode && this.mode.card ? 'Kart hazır<br><small>' + esc(R.CARDS[this.mode.card].name) + '</small>' : 'Kartların <b>' + hand.length + '</b>' + (can ? '<br><small>' + can + ' kart kullanılabilir</small>' : '')) + '</span>';
+      b.onclick = () => { if (this.mode && this.mode.card) { this.clearMode(); return; } this.handSheet(); };
+      box.appendChild(b); return;
+    }
+    const n = hand.length, W = box.clientWidth || 400, cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-w')) || 112;
     const spread = small ? Math.min(cw + 8, (W - cw) / Math.max(1, n - 1)) : Math.min(cw * 0.92, (W - cw) / Math.max(1, n - 1));
     hand.forEach((k, i) => {
       const d = el('div', 'hand-card'); d.dataset.card = k;
@@ -309,18 +323,20 @@
     setTimeout(() => { d.style.transform = 'scale(.6) translateY(60px)'; d.style.opacity = '0'; }, 1500); setTimeout(() => d.remove(), 2200);
     if (e.p !== this.me) this.toast(v.players[e.p].name + ': ' + R.CARDS[e.card].name);
   };
-  GameUI.prototype.reveal = function (key, caption) {
+  // Kendi Ödül/Ceza kartın: sen "Tamam" diyene kadar ekranda kalır, okunabilir
+  GameUI.prototype.reveal = function (key, title, why, kind) {
     const c = R.CARDS[key]; const back = Art.BACKS[c.deck];
     this.revealQ = (this.revealQ || Promise.resolve()).then(() => new Promise(res => {
-      const d = el('div', 'reveal'); d.innerHTML = `<div class="rv"><div class="card-face img"><img src="${back}" alt=""></div></div><div class="cap">${esc(caption)}</div>`;
+      const d = el('div', 'reveal stay ' + (kind || '')); d.innerHTML = `<div class="rv-title">${esc(title)}</div><div class="rv"><div class="card-face img"><img src="${back}" alt=""></div></div><div class="rv-info"><b>${esc(c.name)}</b><p>${esc(c.text)}</p>${why ? `<p class="rv-why">${esc(why)}</p>` : ''}<button class="plaque sm rv-ok"><span>Tamam</span></button></div>`;
       document.body.appendChild(d); const rv = d.querySelector('.rv'); SND.play('cardFlip');
       rv.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
       setTimeout(() => {
         const half = rv.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 260, easing: 'ease-in', fill: 'forwards' });
         half.onfinish = () => { rv.innerHTML = Art.cardFace(key); half.cancel(); rv.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
-          const r = d.getBoundingClientRect(); this.particles(r.left + r.width / 2, r.top + r.height / 2, (Art.CAT[c.cat] || Art.CAT.ozel).glow, c.cat); };
+          const r = rv.getBoundingClientRect(); this.particles(r.left + r.width / 2, r.top + r.height / 2, (Art.CAT[c.cat] || Art.CAT.ozel).glow, c.cat); };
       }, 550);
-      setTimeout(() => { d.classList.add('out'); setTimeout(() => { d.remove(); res(); }, 600); }, 3000);
+      const close = () => { if (d.classList.contains('out')) return; d.classList.add('out'); setTimeout(() => { d.remove(); res(); }, 400); };
+      d.querySelector('.rv-ok').onclick = close; d.onclick = ev => { if (ev.target === d) close(); };
     }));
   };
   GameUI.prototype.particles = function (x, y, color, cat) {

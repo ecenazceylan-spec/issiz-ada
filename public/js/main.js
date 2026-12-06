@@ -92,7 +92,7 @@
     });
   }
   $('#setup-go').onclick = () => {
-    const s = setupState; const caps = s.caps.slice(0, s.count);
+    const s = setupState; if (!s) return; const caps = s.caps.slice(0, s.count);
     const players = caps.map((c, i) => ({ name: (c.name || '').trim() || (c.ai ? AI_NAMES[i] : 'Kaptan ' + (i + 1)), portrait: c.portrait, faction: c.faction, banner: c.banner, isAI: c.ai }));
     store.set('issiz-profil', { name: players[0].name, portrait: caps[0].portrait, faction: caps[0].faction, banner: caps[0].banner });
     SND.play('bell'); startLocal({ players });
@@ -347,7 +347,7 @@
       { t: 'Çanı çalarak turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn' },
       { t: '<b>Kartlar hakkında üç kural:</b><br>1) Her turunda <b>isteğe bağlı olarak 1 kart</b> çekebilirsin; çekmek zorunda değilsin.<br>2) Elinde <b>en fazla 4 kart</b> tutabilirsin. Elin doluyken kart çekersen önce birini bırakırsın.<br>3) Bir strateji kartını kullanmak, o turun <b>ana hamlesi</b> yerine geçer: ya bir yapı kurarsın ya da bir kart oynarsın. (“Hamlesiz” yazan kartlar ana hamleni harcamaz.)', arrow: at('#hand'), next: true },
       { t: 'Şimdi kart çekme zamanı. Destenin en üstteki kartını <b>tut ve kendine doğru çek</b>. Yeterince çekmeden bırakırsan kart geri döner ve hakkın harcanmaz.', arrow: at('#deck'), until: a => a.type === 'draw' },
-      { t: 'Kart döndü ve eline geçti: <b>Çifte İnşaat</b>. Bu tur ana hamlen olarak bu kartı kullan. Kartı elinden tut, <b>yukarı çekip bırak</b>; adanda alanlar ışıklanır. <b>Işıklı bir alana dokun</b>, yapı türünü seç; sonra ikinci alana dokun. Bir ev ve bir yol kurarsan 1. aşamayı tamamlarsın!', arrow: at('.hand-card[data-card="s1_cifte_insaat"]'), until: a => a.type === 'card' },
+      { t: 'Kart döndü ve eline geçti: <b>Çifte İnşaat</b>. Bu tur ana hamlen olarak bu kartı kullan. Kartı elinden tut, <b>yukarı çekip bırak</b>; adanda alanlar ışıklanır. <b>Işıklı bir alana dokun</b>, yapı türünü seç; sonra ikinci alana dokun. Bir ev ve bir yol kurarsan 1. aşamayı tamamlarsın! <i>(Telefonda: alttaki <b>Kartların</b> destesine dokun, kartın altındaki <b>Kullan</b>’a bas.)</i>', arrow: at('.hand-card[data-card="s1_cifte_insaat"], .hand-pack'), until: a => a.type === 'card' },
       { t: 'Kartta yazan hamle yapıldı: iki yapı birden kuruldu. Kart kullanmak bu turun <b>ana hamlesiydi</b>; artık başka yapı kuramazsın. Çanı çal.', arrow: at('#bell'), until: a => a.type === 'endTurn', after: () => { if (me().stage < 2) force(s => { const p = s.players[0]; const need = R.STAGE_GOALS[1]; const c = R.counts(s, 0); ['ev', 'yol'].forEach(k => { for (let n = c[k]; n < need[k]; n++) { const cell = R.buildableCells(s, 0, k)[0]; s.structures.push({ id: s.nextId++, owner: 0, type: k, cell, disabled: 0 }); p.score += R.POINTS[k]; } }); p.stage = 2; p.score += 2; }); } },
       { t: '2. aşamadasın! <b>İskele</b>’ye dokun, sonra kıyıda parlayan bir alana dokun.', arrow: at('.mini[data-type="liman"]'), until: a => a.type === 'build' && a.kind === 'liman' },
       { t: 'Aşama geçişinde bir <b>Ödül kartı</b> çektin; ödüller hemen uygulanır. Şimdi turu bitir.', arrow: at('#bell'), until: a => a.type === 'endTurn' },

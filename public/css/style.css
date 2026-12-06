@@ -915,3 +915,27 @@ body.aiming #hand .hand-card { transition: transform .25s; }
 .turn-clock.warn .tc-fg { stroke: #ff5a3c; } .turn-clock.warn b { color: #ffb4a2; animation: tcPulse 1s ease-in-out infinite; }
 @keyframes tcPulse { 50% { transform: scale(1.18); } }
 @media (max-height: 520px) { .turn-clock { width: 46px; height: 46px; right: calc(14px + var(--safe-r)); bottom: calc(96px + var(--safe-b)); } .turn-clock b { font-size: 15px; margin-top: -4px; } .turn-clock small { font-size: 6.5px; bottom: 7px; } }
+/* Telefonda el: tek deste düğmesi */
+.hand.packed { left: 50% !important; right: auto !important; width: 150px; transform: translateX(-50%); height: auto !important; }
+.hand-pack { position: relative; display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 6px; border-radius: 12px; border: 2px solid #b8893a; background: linear-gradient(#5a3a16, #2e1c08); color: #ffe6a8; font: 700 12px var(--head); box-shadow: 0 4px 12px rgba(0,0,0,.6); cursor: pointer; }
+.hand-pack .hp-fan { position: relative; width: 48px; height: 52px; flex: none; }
+.hand-pack .hp-c { position: absolute; left: 12px; bottom: 0; width: 26px; height: 39px; transform: translateX(calc(var(--i) * 7px)) rotate(calc(var(--i) * 9deg)); transform-origin: 50% 110%; }
+.hand-pack .hp-c .card-face, .hand-pack .hp-c .cf-wrap { width: 26px !important; height: 39px !important; font-size: 0; }
+.hand-pack .hp-c img { width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+.hand-pack .hp-lbl { text-align: left; line-height: 1.15; white-space: nowrap; } .hand-pack .hp-lbl small { font-size: 9px; color: #e9cf95; font-weight: 600; }
+.hand-pack.can { border-color: #ffd27a; box-shadow: 0 0 14px rgba(255,210,122,.65), 0 4px 12px rgba(0,0,0,.6); }
+.hand-pack.armed { border-color: #7fe0ff; box-shadow: 0 0 16px rgba(127,224,255,.8); }
+/* Kalıcı Ödül/Ceza gösterimi */
+.reveal.stay { inset: 0; left: 0; top: 0; width: auto; height: auto; transform: none; pointer-events: auto; background: rgba(8,6,3,.72); display: flex; align-items: center; justify-content: center; gap: 22px; padding: 16px; z-index: 95; flex-wrap: wrap; }
+.reveal.stay .rv { position: relative; inset: auto; width: 200px; height: 300px; flex: none; }
+.reveal.stay .rv .card-face, .reveal.stay .rv .cf-wrap { width: 100% !important; height: 100% !important; }
+.reveal.stay .rv-title { position: absolute; top: 14px; left: 0; right: 0; text-align: center; font: 700 22px var(--head); color: #ffe6a8; text-shadow: 0 2px 6px #000; }
+.reveal.stay.ceza .rv-title { color: #ffb0a0; }
+.reveal.stay .rv-info { max-width: 300px; background: linear-gradient(#f3e3bf, #e2cc98); color: #2a1a08; border: 2px solid #8a5f22; border-radius: 12px; padding: 14px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.6); }
+.reveal.stay .rv-info b { font: 700 19px var(--head); } .reveal.stay .rv-info p { margin: 6px 0; font-size: 15px; line-height: 1.35; }
+.reveal.stay .rv-why { color: #6a3a10; font-style: italic; } .reveal.stay .rv-ok { margin-top: 6px; }
+.reveal.stay.out { animation: fadeout .4s forwards; }
+@media (max-height: 520px) { .reveal.stay { padding-top: 40px; gap: 14px; } .reveal.stay .rv { width: 150px; height: 225px; } .reveal.stay .rv-title { top: 6px; font-size: 17px; } .reveal.stay .rv-info { max-width: 340px; padding: 10px 12px; } .reveal.stay .rv-info p { font-size: 13px; } }
+@media (max-width: 600px) and (orientation: portrait) { .reveal.stay .rv { width: 140px; height: 210px; } .reveal.stay .rv-title { top: 30px; } }
+.hand-pack .hp-c img { display: block; border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.hand-pack { padding: 2px 10px 2px 4px; } .hand-pack .hp-fan { height: 44px; } .hand.packed { width: auto; }

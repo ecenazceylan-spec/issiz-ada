@@ -61,7 +61,7 @@
   const TYPE_NAME = { ev: 'ev', yol: 'yol', liman: 'iskele', tersane: 'tersane' };
   const TURN_SECONDS = 30;
   const SHIP_MAX = 4, SHIP_HP = 2, MOVE_RANGE = 3, HAND_LIMIT = 4, START_HAND = 2;
-  const WIN = { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 3, puan: 50 };
+  const WIN = { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 3, puan: 35 };
   const STAGE_GOALS = { 1: { ev: 2, yol: 2 }, 2: { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 1 }, 3: WIN };
   const STAGE_NAMES = { 1: 'Kayıp Topraklar', 2: 'Yelkenlerin Yükselişi', 3: 'Denizlerin Hâkimiyeti' };
   const FACTIONS = [

@@ -201,7 +201,8 @@ function stage3(seed) {
   ok(!R.apply(s, 0, { type: 'card', card: 's3_deniz_kesfi', params: {} }).ok, 'turda tek strateji kartı');
   R.apply(s, 0, { type: 'endTurn' }); R.apply(s, 1, { type: 'endTurn' }); const before = cardTotal(s);
   ok(R.apply(s, 0, { type: 'card', card: 's3_deniz_kesfi', params: {} }).ok && s.choice && s.choice.options.length === 2, 'Deniz Keşfi: 2 kart gösterilir');
-  ok(!R.apply(s, 0, { type: 'endTurn' }).ok, 'seçim yapılmadan tur bitmez');
+  ok(!R.apply(s, 0, { type: 'draw' }).ok, 'seçim beklerken kart çekilmez');
+  { const w = R.clone(s); const n0 = w.players[0].hand.length; ok(R.apply(w, 0, { type: 'endTurn' }).ok && !w.choice && w.players[0].hand.length === n0 + 1 && cardTotal(w) === before, 'seçilmeyen keşif tur sonunda kendiliğinden ele gelir (oyun kilitlenmez)'); }
   const pick = s.choice.options[0], other = s.choice.options[1];
   ok(R.apply(s, 0, { type: 'choose', pick }).ok && P(s, 0).hand.includes(pick) && s.decks[3][s.decks[3].length - 1] === other, 'biri ele, diğeri destenin altına');
   ok(cardTotal(s) === before, 'kart sayısı korunur');

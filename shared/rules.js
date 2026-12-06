@@ -364,6 +364,14 @@
     if (!own) for (let i = t0; i < p.tokens.length; i++) p.tokens[i].pend = true; // kaptanın kendi turunda kullanılır
     discard(state, key);
   }
+  // Seçilmeden kalan keşif: elde olmayan ilk kart alınır, olmazsa ikisi de destenin altına gider
+  function autoChoose(state, pi) {
+    const ch = state.choice, p = state.players[pi]; if (!ch || ch.p !== pi) return;
+    const pick = p.hand.length < HAND_LIMIT ? ch.options.find(k => !handNames(p).includes(nameOf(k))) : null;
+    if (pick) { p.hand.push(pick); ch.options.filter(k => k !== pick).forEach(k => state.decks[ch.deck].push(k)); ev(state, { type: 'draw', p: pi, card: pick, priv: true }); addLog(state, pi, p.name + ' keşif kartlarından birini eline aldı.', 'card'); }
+    else { ch.options.forEach(k => state.decks[ch.deck].push(k)); addLog(state, pi, 'Keşif kartları destenin altına kondu.', 'card'); }
+    state.choice = null;
+  }
   function startChoice(state, pi, deckId, src) {
     const p = state.players[pi]; const opts = [];
     for (let i = 0; i < 2; i++) { const c = drawFrom(state, deckId, handNames(p).concat(opts.map(nameOf))); if (c) opts.push(c); }
@@ -471,11 +479,14 @@
     if (state.winner != null) return 'Oyun sona erdi.';
     if (state.turn.p !== pi) return 'Sıra sende değil.';
     const p = state.players[pi], t = state.turn; let e;
-    if (state.choice && state.choice.p === pi && a.type !== 'choose') return 'Önce Keşif seçimini yap.';
+    // Bekleyen keşif seçimi yalnızca kart çekmeyi bekletir; diğer hamleler serbesttir (tur sonunda kendiliğinden seçilir)
+    if (state.choice && state.choice.p === pi && a.type === 'draw') return 'Önce Keşif kartını seç (masadaki mühre dokun).';
     switch (a.type) {
       case 'choose': {
         const ch = state.choice; if (!ch || ch.p !== pi) return 'Bekleyen bir seçim yok.';
         if (!ch.options.includes(a.pick)) return 'Seçeneklerden birini seç.';
+        if (handNames(p).includes(nameOf(a.pick))) return 'Bu karttan elinde zaten var; diğerini seç.';
+        if (p.hand.length >= HAND_LIMIT) { ch.options.forEach(k => state.decks[ch.deck].push(k)); state.choice = null; addLog(state, pi, 'Elin dolu olduğu için keşif kartları destenin altına kondu.', 'card'); return null; }
         p.hand.push(a.pick); ch.options.filter(k => k !== a.pick).forEach(k => state.decks[ch.deck].push(k));
         state.choice = null; ev(state, { type: 'draw', p: pi, card: a.pick, priv: true }); addLog(state, pi, p.name + ' keşfettiği kartlardan birini eline aldı, diğerini destenin altına koydu.', 'card');
         return null;
@@ -557,7 +568,7 @@
         ev(state, { type: 'token', p: pi, src: tk.src }); break;
       }
       case 'endTurn': {
-        if (state.choice && state.choice.p === pi) return 'Önce Keşif seçimini yap.';
+        if (state.choice && state.choice.p === pi) autoChoose(state, pi);
         endTurnInternal(state); return null;
       }
       default: return 'Bilinmeyen işlem.';

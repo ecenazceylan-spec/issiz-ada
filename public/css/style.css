@@ -856,3 +856,10 @@ body.aiming #hand .hand-card { transition: transform .25s; }
 .page .pcontent { flex: 1 0 auto; }
 .page .pnum { position: static; flex: none; margin-top: 14px; padding-top: 6px; border-top: 1px solid rgba(176,138,74,.35); text-align: center; font-size: 13px; color: #8a6a3a; font-family: var(--head); letter-spacing: .1em; }
 .page { padding-bottom: 12px; }
+.turn-hint { position: absolute; right: calc(110px + var(--safe-r)); bottom: calc(var(--tray-h) + 10px + var(--safe-b)); max-width: 330px; padding: 7px 26px 7px 12px; border-radius: 8px; font-size: 14px; line-height: 1.35; color: var(--ink); background: linear-gradient(180deg, rgba(255,240,200,.97), rgba(230,205,150,.97)); box-shadow: inset 0 0 0 1px #8a6a3a, 0 0 18px rgba(255,210,110,.6); pointer-events: none !important; animation: hintIn .4s both; z-index: 4; }
+.turn-hint i { position: absolute; right: 8px; bottom: 4px; font-style: normal; font-size: 18px; color: #8a5a14; animation: bob 1s ease-in-out infinite; transform: rotate(45deg); }
+.turn-hint.hidden { display: none; }
+@keyframes hintIn { from { opacity: 0; transform: translateY(8px); } }
+.token-seal.kesif { background: radial-gradient(circle at 40% 35%, #d8f0ff, #5aa0d8 45%, #1d4a7a 80%); color: #fff; box-shadow: 0 0 0 3px #10304f, 0 0 18px rgba(120,190,255,.8); }
+@media (max-height: 460px) and (orientation: landscape) { .turn-hint { right: 110px; bottom: calc(var(--tray-h) + 4px); max-width: 46vw; font-size: 11.5px; padding: 4px 22px 4px 8px; } }
+@media (orientation: portrait) and (max-width: 600px) { .turn-hint { right: 6px; left: 46px; bottom: calc(var(--tray-h) + 4px); max-width: none; font-size: 11.5px; padding: 4px 22px 4px 8px; } }

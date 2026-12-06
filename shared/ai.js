@@ -106,7 +106,7 @@
   function nextAction(fullState, pi, opts) {
     const s = R.viewFor(fullState, pi), p = s.players[pi], t = s.turn;
     if (s.winner != null || t.p !== pi) return null;
-    if (s.choice && s.choice.p === pi) { const o = s.choice.options; const pick = o.find(k => R.CARDS[k].deck <= p.stage && !R.CARDS[k].reactive) || o[0]; return { type: 'choose', pick }; }
+    if (s.choice && s.choice.p === pi) { const names = p.hand.map(R.nameOf); const o = s.choice.options.filter(k => !names.includes(R.nameOf(k))); if (!o.length || p.hand.length >= R.HAND_LIMIT) return { type: 'endTurn' }; const pick = o.find(k => R.CARDS[k].deck <= p.stage && !R.CARDS[k].reactive) || o[0]; return { type: 'choose', pick }; }
     for (const tk of p.tokens) { const a = tokenAction(s, pi, tk); if (a && !R.test(s, pi, a)) return a; }
     if (!t.drawn && !t.cardUsed && !t.usedAny) { const a = { type: 'draw' }; if (p.hand.length >= R.HAND_LIMIT) a.discard = p.hand.find(c => R.CARDS[c].deck !== p.stage && !R.CARDS[c].reactive) || p.hand.find(c => !R.CARDS[c].reactive) || p.hand[0]; return a; }
     let best = null, bv = value(s, pi) - 0.5;

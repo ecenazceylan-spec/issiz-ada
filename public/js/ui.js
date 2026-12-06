@@ -159,6 +159,7 @@
   GameUI.prototype.renderRewards = function () {
     const box = $('#rewards'); box.innerHTML = ''; const p = this.view.players[this.me];
     const label = { build: 'Ek Yapı', produce: 'Ek Gemi', move: 'Gemi Hareketi', trade: 'Kart Takası' };
+    const ch = this.view.choice; if (ch && ch.p === this.me && ch.options) { const b = el('button', 'token-seal kesif', 'Keşif<br>kart seç'); b.title = 'Keşif kartlarından birini seç'; b.onclick = () => { if (!this.myTurn()) return this.toast('Keşif kartını kendi turunda seçebilirsin.'); this.choiceDismissed = null; this.choiceOpen = null; this.checkChoice(); }; box.appendChild(b); }
     p.tokens.forEach(tk => { const b = el('button', 'token-seal', (R.CARDS[tk.src] ? R.CARDS[tk.src].name : 'Ödül') + '<br>· ' + label[tk.kind]); b.title = R.CARDS[tk.src] ? R.CARDS[tk.src].text : ''; b.onclick = () => this.useToken(tk); box.appendChild(b); });
     if (p.fx.limanGen) { const b = el('button', 'token-seal passive', 'Liman<br>Genişletme'); b.title = R.CARDS.o_liman_genisletme.text + ' (bir sonraki iskele/tersane inşanda kendiliğinden açılır)'; box.appendChild(b); }
     if (p.fx.guard) { const b = el('button', 'token-seal passive', 'Koruma<br>Kalkanı'); b.title = R.CARDS.o_koruma_kalkani.text; box.appendChild(b); }
@@ -196,11 +197,20 @@
   GameUI.prototype.drawReason = function () {
     const v = this.view, t = v.turn; if (!this.myTurn()) return 'Sıra sende değil.'; if (t.drawn) return 'Bu tur zaten kart çektin.'; if (t.cardUsed) return 'Strateji kartı kullandıktan sonra kart çekilemez.'; return null;
   };
-  GameUI.prototype.renderBell = function () { const b = $('#bell'); b.disabled = !this.myTurn(); b.classList.toggle('ready', this.myTurn() && this.view.turn.actions <= 0); this.checkChoice(); };
+  GameUI.prototype.renderBell = function () {
+    const b = $('#bell'), v = this.view, t = v.turn, p = v.players[this.me]; b.disabled = !this.myTurn(); b.classList.toggle('ready', this.myTurn() && t.actions <= 0); this.checkChoice();
+    // Hamle hakkı bittiğinde ne yapılacağını açıkça söyle
+    let hint = $('#turn-hint'); if (!hint) { hint = el('div', 'turn-hint hidden'); $('#hud').appendChild(hint); }
+    const canDraw = !t.drawn && !t.cardUsed && !(v.choice && v.choice.p === this.me);
+    const freeCard = p.hand.some(k => R.CARDS[k].free && !this.cardUseReason(k));
+    const done = this.myTurn() && t.actions <= 0 && !p.tokens.length && !freeCard && v.winner == null;
+    hint.innerHTML = done ? (canDraw ? 'Bu turun ana hamlesini yaptın. İstersen <b>1 kart çek</b>, sonra <b>Turu Bitir</b>’e bas.' : 'Bu tur hamle hakkın bitti. Sıra geçsin diye <b>Turu Bitir</b>’e bas.') + '<i>➜</i>' : '';
+    hint.classList.toggle('hidden', !done);
+  };
   GameUI.prototype.checkChoice = function () {
-    const v = this.view, ch = v.choice; if (!ch || ch.p !== this.me || !ch.options || this.choiceOpen === JSON.stringify(ch.options)) return;
+    const v = this.view, ch = v.choice; if (!ch || ch.p !== this.me || !ch.options) { this.choiceOpen = null; return; } if (this.choiceOpen === JSON.stringify(ch.options) || this.choiceDismissed === JSON.stringify(ch.options) || !this.myTurn()) return;
     this.choiceOpen = JSON.stringify(ch.options); const names = v.players[this.me].hand.map(R.nameOf);
-    this.app.modal(R.CARDS[ch.src] ? R.CARDS[ch.src].name : 'Keşif', `<p class="note">Bir kartı eline al; diğeri destenin altına konur.</p><div class="choice-row">${ch.options.map(k => `<div class="opt${names.includes(R.nameOf(k)) ? ' dis' : ''}" data-k="${k}">${Art.cardFace(k)}</div>`).join('')}</div>`, () => { this.choiceOpen = null; setTimeout(() => this.checkChoice(), 400); });
+    this.app.modal(R.CARDS[ch.src] ? R.CARDS[ch.src].name : 'Keşif', `<p class="note"><b>Eline almak istediğin kartın üzerine dokun.</b> Diğeri destenin altına konur. Şimdi seçmezsen masadaki “Keşif” mührüne dokunarak sonra seçebilirsin; tur sonunda seçilmemişse ilk uygun kart kendiliğinden eline gelir.</p><div class="choice-row">${ch.options.map(k => `<div class="opt${names.includes(R.nameOf(k)) ? ' dis' : ''}" data-k="${k}">${Art.cardFace(k)}</div>`).join('')}</div>`, () => { this.choiceDismissed = JSON.stringify(ch.options); this.renderRewards(); });
     document.querySelectorAll('.choice-row .opt:not(.dis)').forEach(o => o.onclick = () => { this.app.closeModal(); this.send({ type: 'choose', pick: o.dataset.k }); });
   };
   GameUI.prototype.renderLog = function () {
@@ -474,7 +484,7 @@
   };
   GameUI.prototype.miniDown = function (e, type, node) {
     e.preventDefault(); const why = this.lockReason(type);
-    if (why) { node.classList.add('show-why'); setTimeout(() => node.classList.remove('show-why'), 1600); SND.play('error'); return; }
+    if (why) { node.classList.add('show-why'); setTimeout(() => node.classList.remove('show-why'), 1600); this.toast(why, 'err'); return; }
     if (this.dragging) return;
     const v = this.view, placing = this.mode && this.mode.kind === 'place';
     if (placing && !this.mode.fits(type)) { this.toast('Bu yuva için ' + TYPE_NAME[type] + ' kullanılamaz.', 'err'); return; }

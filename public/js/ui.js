@@ -183,10 +183,10 @@
   GameUI.prototype.renderHand = function () {
     const box = $('#hand'); const p = this.view.players[this.me]; const hand = p.hand.slice();
     const key = hand.join(',') + '|' + (this.mode && this.mode.card || '') + '|' + (this.hiddenCard || '') + '|' + (this.myTurn() ? hand.map(k => this.cardUseReason(k) || !this.hasTargets(k) ? 0 : 1).join('') + ':' + this.view.version : '-');
-    const small = innerHeight < 500 || innerWidth < 600;
+    const small = true; // telefon, tablet ve bilgisayarda aynı: kartlar tek destede, haritayı kapatmaz
     if (box.dataset.k === key + small) return; box.dataset.k = key + small; box.innerHTML = '';
     box.classList.toggle('packed', small);
-    // Telefonda kartlar haritanın üstünü kapatmasın: tek bir "Kartların" destesi; dokununca büyük kart listesi açılır
+    // Kartlar haritanın üstünü kapatmasın: tek bir "Kartların" destesi; dokununca büyük kart listesi açılır
     if (small) {
       if (!hand.length) return;
       const can = this.myTurn() ? hand.filter(k => !(this.cardUseReason(k) || !this.hasTargets(k))).length : 0;
@@ -288,7 +288,7 @@
   };
 
   // ------------------------------------------------------------------ bildirimler
-  GameUI.prototype.toast = function (text, cls) { const t = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(text)); if (innerHeight < 500 || innerWidth < 600) $('#toasts').innerHTML = ''; $('#toasts').appendChild(t); setTimeout(() => t.remove(), innerHeight < 500 ? 2600 : 4200); if (cls === 'err') SND.play('error'); };
+  GameUI.prototype.toast = function (text, cls) { const t = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(text)); $('#toasts').innerHTML = ''; $('#toasts').appendChild(t); setTimeout(() => t.remove(), innerHeight < 500 ? 2600 : 3600); if (cls === 'err') SND.play('error'); };
   GameUI.prototype.storyToast = function (e) { if (innerHeight < 500 || innerWidth < 600) return; this.storyToast2(e); };
   GameUI.prototype.storyToast2 = function (e) { const p = this.view.players[e.p]; const t = el('div', 'toast story', `<b>${esc(p.name)} · ${R.FACTIONS[p.faction].name}</b>“${esc(e.text)}”`); $('#toasts').appendChild(t); setTimeout(() => t.remove(), 6000); };
   GameUI.prototype.turnBanner = function (pi) {

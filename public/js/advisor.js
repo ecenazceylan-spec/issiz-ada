@@ -48,7 +48,7 @@
       case 'bombard': { const st = v.structures.find(x => x.id === a.struct); const own = st ? v.players[st.owner].name : 'rakip';
         return { ic: ICON.attack, t: `${own} kaptanın kıyısındaki ${st ? TN[st.type].toLocaleLowerCase('tr') : 'yapıya'} gemiden saldır`, r: `Savunulmazsa yapı hasar alır, puanı düşer, sen +${P.sabotaj} puan kazanırsın. Savunulursa Ceza kartı çekersin.`, how: 'Gemine dokun, kırmızı ışıklı rakip yapıya dokun.' }; }
       case 'blockade': return { ic: ICON.blockade, t: 'Rakip iskeleyi abluka altına al', r: 'Gemin orada kaldıkça rakip o iskeleden gemi üretemez ve denize açamaz.', how: 'Gemine dokun, rakip iskeleye dokun ve Abluka’yı seç.' };
-      case 'card': { const c = R.CARDS[a.card]; return { ic: ICON.card, t: `${c.name} kartını oyna`, r: c.text + (c.free ? ' (Temel hamleni harcamaz.)' : ' (Temel hamleni kullanır.)'), how: 'Kartı elinden yukarı çekip bırak, sonra haritada ışıklanan yere dokun.', card: a.card }; }
+      case 'card': { const c = R.CARDS[a.card]; return { ic: ICON.card, t: `${c.name} kartını oyna`, r: c.text + (c.free ? ' (Temel hamleni harcamaz.)' : ' (Temel hamleni kullanır.)'), how: 'Alttaki Kartların destesine dokun, kartın altındaki Kullan’a bas, sonra haritada ışıklanan yere dokun.', card: a.card }; }
       case 'token': { const tk = p.tokens.find(x => x.id === a.token); return { ic: ICON.token, t: 'Ödül hakkını kullan' + (tk ? ': ' + R.CARDS[tk.src].name : ''), r: tokenResult(tk) + ' Tur bitince bu hak kaybolur.', how: 'Sol alttaki ödül mührüne dokun.' }; }
       case 'endTurn': return { ic: ICON.endTurn, t: 'Turu bitir', r: 'Bu tur yapabileceğin faydalı bir hamle kalmadı; sıra sonraki kaptana geçer.', how: 'Sağ alttaki zile bas.' };
     }

@@ -64,7 +64,7 @@
       if (was != null && v.winner == null) this.turnBanner(v.turn.p);
       if (v.seatChanged && this.ctrl.hotseat && v.winner == null) this.curtain(v.turn.p);
       if (was != null && v.turn.p === this.me && v.winner == null && !this.ctrl.hotseat) setTimeout(() => this.focusHome(), 700);
-      if (v.turn.p === this.me && v.turn.lostAction) this.toast('Başarısız saldırı cezası: bu tur temel hamle yapamazsın.', 'err');
+      if (v.turn.p === this.me && v.turn.lostAction) this.toast('Saldırın savunulduğu için bu tur temel hamle yapamazsın (Ceza). Kart çekip Turu Bitir’e basabilirsin.', 'err');
       if (this.mode) this.clearMode();
     }
     if (first && v.turn.n === 1 && !this.tutorial && !this.cineShown[1]) { this.cineShown[1] = 1; setTimeout(() => window.IssizCine.chapter(1, v.players[this.me], [], v), 300); }
@@ -207,7 +207,15 @@
     const freeCard = p.hand.some(k => R.CARDS[k].free && !this.cardUseReason(k));
     const done = this.myTurn() && t.actions <= 0 && !p.tokens.length && !freeCard && v.winner == null;
     const sm = innerHeight < 500 || innerWidth < 600;
-    hint.innerHTML = done ? (sm ? (canDraw ? 'Kart çekebilir ya da' : 'Hamlen bitti:') + ' <b>Turu Bitir</b> ➜' : (canDraw ? 'Bu turun ana hamlesini yaptın. İstersen <b>1 kart çek</b>, sonra <b>Turu Bitir</b>’e bas.' : 'Bu tur hamle hakkın bitti. Sıra geçsin diye <b>Turu Bitir</b>’e bas.') + '<i>➜</i>') : '';
+    // Hamle hakkı varken bütün yapılar kilitliyse nedenini açıkça söyle (ör. Ceza kartı, abluka, boş alan yok)
+    const types = ['ev', 'yol', 'liman', 'tersane', 'gemi']; const reasons = types.map(x => this.lockReason(x));
+    if (this.myTurn() && !done && t.actions > 0 && v.winner == null && !this.mode && reasons.every(Boolean)) {
+      const main = reasons.find(r => /Ceza|ceza|engel|Gecikme|abluka|Fırtına/i.test(r)) || reasons[0];
+      hint.innerHTML = (sm ? '' : '<b>Bu tur yapı kuramazsın.</b> ') + esc(main) + (sm ? ' · Kart oyna ya da <b>Turu Bitir</b>' : ' Kart oynayabilir, kart çekebilir ya da <b>Turu Bitir</b>’e basabilirsin.');
+      hint.classList.remove('hidden'); return;
+    }
+    const pen = t.lostAction && !t.usedAny;
+    hint.innerHTML = done && pen ? (sm ? 'Ceza: bu tur hamle yok · <b>Turu Bitir</b> ➜' : '<b>Ceza:</b> saldırın savunulduğu için bu tur temel hamle yapamazsın. ' + (canDraw ? 'İstersen 1 kart çek, sonra ' : '') + '<b>Turu Bitir</b>’e bas.<i>➜</i>') : done ? (sm ? (canDraw ? 'Kart çekebilir ya da' : 'Hamlen bitti:') + ' <b>Turu Bitir</b> ➜' : (canDraw ? 'Bu turun ana hamlesini yaptın. İstersen <b>1 kart çek</b>, sonra <b>Turu Bitir</b>’e bas.' : 'Bu tur hamle hakkın bitti. Sıra geçsin diye <b>Turu Bitir</b>’e bas.') + '<i>➜</i>') : '';
     hint.classList.toggle('hidden', !done);
   };
   GameUI.prototype.checkChoice = function () {

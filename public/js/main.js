@@ -340,7 +340,7 @@
   // ------------------------------------------------------------ ana ekran: boyalı kapağın üzerine gerçekçi ışık efektleri
   (function menuFx() {
     const cv = $('#menu-fx'); if (!cv) return; const x = cv.getContext('2d');
-    const IMG = 1000, SUN = { x: 828, y: 548 }, LAMPS = [{ x: 266, y: 476 }, { x: 302, y: 470 }, { x: 556, y: 436 }];
+    const SW = 1920, SH = 1097; let lastW = 0, lastH = 0, posX = .5, posY = .5; const SUN = { x: 828, y: 548 }, LAMPS = [{ x: 266, y: 476 }, { x: 302, y: 470 }, { x: 556, y: 436 }];
     const glit = Array.from({ length: 160 }, () => { const nearSun = Math.random() < 0.6; return { x: nearSun ? SUN.x + (Math.random() - 0.5) * 120 : 430 + Math.random() * 570, y: 575 + Math.random() * (nearSun ? 220 : 160), p: Math.random() * 6.28, s: 0.6 + Math.random() * 1.6 }; });
     const birds = Array.from({ length: 4 }, (_, i) => ({ x: Math.random(), y: 0.12 + Math.random() * 0.22, v: 0.012 + Math.random() * 0.01, ph: Math.random() * 6, sz: 5 + i * 2 }));
     function frame(t) {
@@ -348,9 +348,10 @@
       const dpr = Math.min(devicePixelRatio || 1, 2), W = cv.clientWidth, H = cv.clientHeight;
       if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
       x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
-      // .menu-bg: inset -4%, cover, center bottom
-      const bw = W * 1.08, bh = H * 1.08, sc = Math.max(bw, bh) / IMG, ox = -W * 0.04 + (bw - IMG * sc) / 2, oy = -H * 0.04 + bh - IMG * sc;
-      const P = (px, py) => ({ x: ox + px * sc, y: oy + py * sc }); const T = t / 1000;
+      // .menu-bg: inset -4%, cover, sahne.jpg (kapağın yazısız kısmı: kapak 24,428 → 976,972)
+      if (W !== lastW || H !== lastH) { lastW = W; lastH = H; const bp = getComputedStyle($('.menu-bg')).backgroundPosition.split(' ').map(v => parseFloat(v) / 100); posX = isNaN(bp[0]) ? .5 : bp[0]; posY = isNaN(bp[1]) ? .5 : bp[1]; }
+      let bw = W * 1.08, bh = H * 1.08, sc = Math.max(bw / SW, bh / SH), ox = -W * 0.04 + (bw - SW * sc) * posX, oy = -H * 0.04 + (bh - SH * sc) * posY;
+      const K = 1920 / 952; const P = (px, py) => ({ x: ox + (px - 24) * K * sc, y: oy + (py - 428) * K * sc }); const T = t / 1000; sc *= K;
       // güneş huzmesi
       const sp = P(SUN.x, SUN.y); x.globalCompositeOperation = 'screen';
       for (let k = 0; k < 5; k++) { const a = -2.2 + k * 0.32 + Math.sin(T * 0.2 + k) * 0.03; const g = x.createLinearGradient(sp.x, sp.y, sp.x + Math.cos(a) * 900 * sc, sp.y + Math.sin(a) * 900 * sc); g.addColorStop(0, 'rgba(255,200,130,.10)'); g.addColorStop(1, 'rgba(255,200,130,0)'); x.fillStyle = g; x.beginPath(); x.moveTo(sp.x, sp.y); x.lineTo(sp.x + Math.cos(a - 0.05) * 1200 * sc, sp.y + Math.sin(a - 0.05) * 1200 * sc); x.lineTo(sp.x + Math.cos(a + 0.05) * 1200 * sc, sp.y + Math.sin(a + 0.05) * 1200 * sc); x.closePath(); x.fill(); }

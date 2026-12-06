@@ -700,3 +700,11 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 15px; }
 .lobby-props .c2 { top: 46%; left: 4%; } .lobby-props .c1 { top: 46%; right: 4%; }
 .lobby-props .compass { left: 4%; bottom: 4%; } .lobby-props .spyglass { right: 4%; bottom: 6%; }
 @media (max-width: 760px) and (orientation: portrait) { .lobby-table { padding-top: 22px; } .lobby-props .c1, .lobby-props .c2 { top: 44%; } }
+/* Ana ekran ve paneller: kapağın yazısız bölümü (iki logo üst üste binmesin) */
+.menu-bg { background: url(../assets/sahne.jpg) 50% 55%/cover no-repeat !important; }
+.parchment-screen::before { background-image: url(../assets/sahne.jpg) !important; }
+@media (orientation: portrait) { .menu-bg { background-position: 68% 50% !important; } }
+@media (orientation: portrait) and (max-width: 760px) {
+  .menu-vignette { background: linear-gradient(180deg, rgba(8,5,3,.72) 0%, rgba(8,5,3,.6) 55%, rgba(8,5,3,.05) 75%, rgba(8,5,3,.4) 100%) !important; }
+  .menu-bg { background-position: 66% 50% !important; }
+}

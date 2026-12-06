@@ -469,6 +469,12 @@
         this.anim.shipMove[e.ship] = { pts, t0: now + delay, dur: 520 * Math.max(1, pts.length - 1) };
       }
       if (e.type === 'attack') { this.attackFx(e, prev || view, now + delay); }
+      if (e.type === 'hit') { const p = shipPos[e.ship]; if (p) this.label(p, e.hp > 0 ? 'İSABET! ' + e.hp + ' can kaldı' : 'İSABET!', '#ffb27a', now + delay + 700); }
+      if (e.type === 'sink') { const ps = prev && prev.ships.find(s => s.id === e.ship); const pos = shipPos[e.ship] || (ps && ps.cell != null ? CENTERS[ps.cell] : null); if (pos) this.label(pos, 'BATTI!', '#ff6a5a', now + delay + 1100, 2800); }
+      if (e.type === 'sabotage') this.label(CENTERS[e.cell], 'HASAR!', '#ffb27a', now + delay + 650);
+      if (e.type === 'destroy') { this.blast(CENTERS[e.cell], now + delay + 400); this.label(CENTERS[e.cell], 'YIKILDI!', '#ff6a5a', now + delay + 650); }
+      if (e.type === 'shield') this.label(CENTERS[e.cell] || { x: 0, y: 0 }, '🛡 SAVUNULDU', '#a8dcff', now + delay + 650, 2800);
+      if (e.type === 'blockade') { const pt = view.structures.find(s => s.id === e.port); if (pt) this.label(this.portTip(pt.cell), '⛓ ABLUKA', '#ffd27a', now + delay + 300); }
       if (e.type === 'hit') { const p = shipPos[e.ship]; if (p) { this.boom(p, now + delay + 650); } }
       if (e.type === 'sink') {
         const ps = (prev && prev.ships.find(s => s.id === e.ship)); const pos = shipPos[e.ship] || (ps && ps.cell != null ? CENTERS[ps.cell] : null) || (e.cell != null ? CENTERS[e.cell] : null);
@@ -486,6 +492,8 @@
     const now = performance.now();
     for (let i = 0; i < n; i++) this.fx.push({ kind: smoke && i % 2 ? 'smoke' : 'spark', x: p.x, y: p.y - 10, vx: (Math.random() - 0.5) * 80, vy: -40 - Math.random() * 80, t0: now + Math.random() * 120, life: 900 + Math.random() * 700, color });
   };
+  Board.prototype.label = function (p, text, color, t0, life) { this.fx.push({ kind: 'label', x: p.x, y: p.y, text, color, t0: t0 || performance.now(), life: life || 2400 }); };
+  Board.prototype.blast = function (p, t0) { this.fx.push({ kind: 'blast', x: p.x, y: p.y - 10, t0, life: 700 }); for (let i = 0; i < 16; i++) this.fx.push({ kind: i % 2 ? 'smoke' : 'spark', x: p.x, y: p.y - 12, vx: (Math.random() - 0.5) * 140, vy: -50 - Math.random() * 110, t0: t0 + Math.random() * 100, life: 1000 + Math.random() * 700, color: '#ff8a3a' }); this.shakeT = t0; };
   Board.prototype.ring = function (p, color) { this.fx.push({ kind: 'ring', x: p.x, y: p.y, t0: performance.now(), life: 1000, color }); };
   Board.prototype.boom = function (p, t0) {
     for (let i = 0; i < 22; i++) this.fx.push({ kind: i % 3 === 0 ? 'wood' : i % 3 === 1 ? 'smoke' : 'splash', x: p.x + (Math.random() - 0.5) * 20, y: p.y - 14, vx: (Math.random() - 0.5) * 120, vy: -60 - Math.random() * 90, t0, life: 900 + Math.random() * 600, color: '#fff' });
@@ -503,6 +511,7 @@
       this.fx.push({ kind: 'ball', x: from.x, y: from.y - 8, tx: to.x, ty: to.y - 10, t0: t0 + k * 140, life: 520 });
       this.fx.push({ kind: 'splash', x: to.x + (Math.random() - 0.5) * 30, y: to.y + 4, vx: 0, vy: -70, t0: t0 + 520 + k * 140, life: 700 });
     }
+    if (!e.target) this.blast(to, t0 + 560);
     if (this.onSound) setTimeout(() => this.onSound('cannon'), Math.max(0, t0 - performance.now()));
   };
 
@@ -513,6 +522,7 @@
       this.cam.x = lerp(this.camT.from.x, this.camT.x, e); this.cam.y = lerp(this.camT.from.y, this.camT.y, e); this.cam.z = lerp(this.camT.from.z, this.camT.z, e); this.clampCam(); if (a >= 1) this.camT = null; }
     x.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     x.fillStyle = '#0a2238'; x.fillRect(0, 0, this.W, this.H);
+    if (this.shakeT && now > this.shakeT && now - this.shakeT < 380) { const k = 1 - (now - this.shakeT) / 380; x.translate((Math.random() - 0.5) * 9 * k, (Math.random() - 0.5) * 7 * k); }
     const z = this.cam.z;
     // zemin dönüşümü (foreshortening)
     x.save(); x.translate(this.W / 2, this.H / 2); x.scale(z, z * K); x.translate(-this.cam.x, -this.cam.y / K);
@@ -657,7 +667,9 @@
     this.fx = this.fx.filter(f => now - f.t0 < f.life);
     this.fx.forEach(f => {
       if (now < f.t0) return; const a = (now - f.t0) / f.life, dt = (now - f.t0) / 1000;
-      if (f.kind === 'ball') { const px = lerp(f.x, f.tx, a), py = lerp(f.y, f.ty, a) - Math.sin(a * Math.PI) * 40; const p = this.w2s(px, py); x.fillStyle = '#1a1a1a'; x.beginPath(); x.arc(p.x, p.y, 3 * Math.max(0.6, s), 0, 7); x.fill(); return; }
+      if (f.kind === 'ball') { const px = lerp(f.x, f.tx, a), py = lerp(f.y, f.ty, a) - Math.sin(a * Math.PI) * 40; const p = this.w2s(px, py); const rr = 5 * Math.max(0.8, s); x.fillStyle = 'rgba(255,160,60,.45)'; x.beginPath(); x.arc(p.x, p.y, rr * 2.2, 0, 7); x.fill(); x.fillStyle = '#141414'; x.beginPath(); x.arc(p.x, p.y, rr, 0, 7); x.fill(); return; }
+      if (f.kind === 'label') { const p = this.w2s(f.x, f.y); const fs = Math.round(Math.max(15, 17 * Math.min(1.6, s))); x.save(); x.globalAlpha = a < 0.75 ? 1 : (1 - a) / 0.25; x.font = `800 ${fs}px Georgia, serif`; x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = 5; x.strokeStyle = 'rgba(20,10,0,.9)'; const yy = p.y - 34 * Math.max(0.8, s) - Math.min(a, 0.3) * 60; x.strokeText(f.text, p.x, yy); x.fillStyle = f.color || '#fff'; x.fillText(f.text, p.x, yy); x.restore(); return; }
+      if (f.kind === 'blast') { const p = this.w2s(f.x, f.y); const R0 = (18 + a * 60) * Math.max(0.8, s); const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, R0); g.addColorStop(0, `rgba(255,240,190,${1 - a})`); g.addColorStop(0.35, `rgba(255,120,30,${0.85 * (1 - a)})`); g.addColorStop(1, 'rgba(120,40,10,0)'); x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, R0, 0, 7); x.fill(); return; }
       if (f.kind === 'ring') { const p = this.w2s(f.x, f.y); x.strokeStyle = f.color; x.globalAlpha = 1 - a; x.lineWidth = 3; x.beginPath(); x.ellipse(p.x, p.y - 10 * s, (20 + a * 50) * s, (10 + a * 24) * s, 0, 0, 7); x.stroke(); x.globalAlpha = 1; return; }
       if (f.kind === 'wake') { const p = this.w2s(f.x, f.y); x.fillStyle = `rgba(240,250,255,${0.5 * (1 - a)})`; x.beginPath(); x.ellipse(p.x, p.y, (6 + a * 14) * s, (2 + a * 4) * s, 0, 0, 7); x.fill(); return; }
       if (f.kind === 'flash') { const p = this.w2s(f.x, f.y); const g = x.createRadialGradient(p.x, p.y, 0, p.x, p.y, 26 * s); g.addColorStop(0, `rgba(255,245,200,${1 - a})`); g.addColorStop(0.4, `rgba(255,170,60,${0.8 * (1 - a)})`); g.addColorStop(1, 'rgba(255,120,40,0)'); x.fillStyle = g; x.beginPath(); x.arc(p.x, p.y, 26 * s, 0, 7); x.fill(); return; }

@@ -54,6 +54,7 @@
   GameUI.prototype.onView = function (v, events, isNew, first) {
     const prev = this.view; this.prevView = prev; this.view = v; this.me = v.me;
     this.board.setView(v, events, isNew && !first);
+    if (!first && isNew && events.length) this.battleView(events, prev);
     if (first) { this.updateInsets(); this.board.fitAll(); setTimeout(() => { this.updateInsets(); this.focusHome(); }, 400); }
     this.renderAll();
     if (isNew) this.handleEvents(events, prev);
@@ -72,6 +73,53 @@
     if (this.tutorial) this.tutorial.onView(v, events);
     const st = v.players[this.me].stage; SND.music(st);
   };
+  // Saldırılar ekranda görünsün: kamera olaya kayar, üstte ne olduğu yazar; puan kaybının nedeni söylenir
+  GameUI.prototype.battleView = function (events, prev) {
+    const v = this.view, pv = prev || v, nm = i => v.players[i] ? v.players[i].name : '';
+    const cells = []; let line = null;
+    const structOf = id => pv.structures.find(x => x.id === id) || v.structures.find(x => x.id === id);
+    const shipOf = id => pv.ships.find(x => x.id === id) || v.ships.find(x => x.id === id);
+    events.forEach(e => {
+      if (e.type === 'attack') {
+        if (e.from != null) cells.push(e.from); if (e.to != null) cells.push(e.to);
+        const tgS = e.target ? shipOf(e.target) : null, tgB = e.struct ? structOf(e.struct) : null; const vic = tgS ? tgS.owner : tgB ? tgB.owner : null;
+        const what = tgS ? 'gemisi' : tgB ? TYPE_NAME[tgB.type] : 'hedef';
+        line = '💥 Gemi saldırısı: ' + (e.p === this.me ? 'Sen' : nm(e.p)) + ' ➜ ' + (vic === this.me ? 'senin ' + (tgS ? 'gemin' : what) : (vic != null ? nm(vic) + ' · ' : '') + what);
+      }
+      if (e.type === 'blockade') { const pt = structOf(e.port); if (pt) cells.push(pt.cell); line = '⛓ Abluka: ' + (e.p === this.me ? 'Sen' : nm(e.p)) + ' ➜ ' + (pt && pt.owner === this.me ? 'senin iskelen' : pt ? nm(pt.owner) + ' · iskele' : 'iskele') + ' (gemi çıkaramaz)'; }
+      if (e.type === 'sabotage' || e.type === 'destroy') cells.push(e.cell);
+      if (e.type === 'move' && e.p !== this.me && e.path) e.path.forEach(c => c != null && cells.push(c));
+      if (e.type === 'hit') { const sh = v.ships.find(x => x.id === e.ship); line = (line || '') + (e.hp > 0 ? '  İsabet: ' + e.hp + ' can kaldı.' : ''); if (sh && sh.cell != null) cells.push(sh.cell); }
+      if (e.type === 'sink') { line = (line ? line + '  ' : '') + (e.p === this.me ? '⚓ Gemin battı!' : '⚓ ' + nm(e.p) + ' · gemi battı!'); if (e.cell != null) cells.push(e.cell); }
+      if (e.type === 'shield') { line = (line ? line + '  ' : '') + '🛡 Savunuldu: ' + e.why + '.'; if (e.cell != null) cells.push(e.cell); }
+    });
+    if (cells.length && !(this.mode && this.myTurn())) setTimeout(() => this.board.fitCells(cells), 0);
+    if (line) this.battleBanner(line);
+    // Puan kayıpları ve nedenleri
+    events.forEach((e, i) => {
+      if (e.type !== 'score' || e.d >= 0) return;
+      let cause = '';
+      for (let j = i - 1; j >= 0; j--) { const x = events[j];
+        if (x.type === 'card' && !x.reactive && x.p !== e.p) { cause = nm(x.p) + ', ' + R.CARDS[x.card].name + ' kartıyla'; break; }
+        if (x.type === 'attack' && x.p !== e.p) { cause = nm(x.p) + ' gemiyle saldırdı'; break; }
+        if (x.type === 'ceza' && x.p === e.p) { cause = 'Ceza kartı: ' + R.CARDS[x.card].name; break; }
+        if (x.type === 'turn') break; }
+      this.scoreNote(e.p, e.d, e.why, cause);
+    });
+  };
+  GameUI.prototype.battleBanner = function (text) {
+    let b = $('#battle-banner'); if (!b) { b = el('div', 'battle-banner'); b.id = 'battle-banner'; document.body.appendChild(b); }
+    b.textContent = text; b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+    clearTimeout(this.bbT); this.bbT = setTimeout(() => b.classList.remove('show'), 4200);
+  };
+  GameUI.prototype.scoreNote = function (pi, d, why, cause) {
+    let box = $('#score-notes'); if (!box) { box = el('div', 'score-notes'); box.id = 'score-notes'; document.body.appendChild(box); }
+    const mine = pi === this.me, name = this.view.players[pi].name;
+    const n = el('div', 'score-note' + (mine ? ' mine' : ''), `<b>−${-d} puan</b> ${mine ? '' : esc(name) + ': '}${esc(why ? why.charAt(0).toLocaleUpperCase('tr') + why.slice(1) : 'Puan kaybı')}${cause ? `<small>${esc(cause)}</small>` : ''}`);
+    box.appendChild(n); while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => { n.classList.add('out'); setTimeout(() => n.remove(), 500); }, mine ? 7000 : 5000);
+    if (mine) SND.play('error');
+  };
   GameUI.prototype.handleEvents = function (events, prev) {
     const v = this.view;
     events.forEach(e => {
@@ -84,14 +132,14 @@
         case 'blockade': SND.play('cannon'); break;
         case 'shield': SND.play('shield'); this.toast((e.why || 'Kalkan') + ' saldırıyı engelledi!'); break;
         case 'shieldUp': SND.play('shield'); break;
-        case 'blocked': this.toast(name + ' kaptanın saldırısı başarısız oldu (' + e.why + ').', 'err'); break;
+        case 'blocked': if (e.p !== this.me) this.toast(name + ' kaptanın saldırısı savunuldu (' + e.why + ').'); break;
         case 'card': this.cardFlash(e); if (e.reactive) this.toast(name + ' tepki kartını kullandı: ' + R.CARDS[e.card].name, e.p === this.me ? '' : 'err'); else if (e.p === this.me) this.toast('✓ ' + R.CARDS[e.card].name + ' oynandı: ' + (CARD_DONE[e.card] || R.CARDS[e.card].text)); break;
         case 'odul': SND.play('reward');
           if (e.p !== this.me) { this.toast('🎁 ' + name + ' bir Ödül kartı kazandı.'); break; }
-          if (!events.some(x => x.type === 'stage' && x.p === e.p)) this.reveal(e.card, 'Ödül kartı kazandın', events.some(x => x.type === 'blocked') ? 'Saldırıyı savunduğun için.' : 'Aşama atladığın için.', 'odul'); break;
+          if (!events.some(x => x.type === 'stage' && x.p === e.p)) this.reveal(e.card, 'Ödül kartı kazandın', events.some(x => x.type === 'blocked') ? 'Saldırıyı savunduğun için.' : 'Aşama atladığın için.', 'odul', events.some(x => x.type === 'blocked') ? 1700 : 0); break;
         case 'ceza': SND.play('error');
           if (e.p !== this.me) { this.toast('⚠ ' + name + ' bir Ceza kartı çekti.'); break; }
-          this.reveal(e.card, 'Ceza kartı çektin', 'Saldırın savunulduğu için. Bir sonraki turunda ana hamle hakkını da kaybedersin.', 'ceza'); break;
+          { const bl = events.find(x => x.type === 'blocked' && x.p === this.me); this.reveal(e.card, bl ? '🛡 Saldırın savunuldu!' : 'Ceza kartı çektin', bl ? 'Hedefin korunuyordu: rakibin ' + bl.why + ' vardı. Bu yüzden saldırın boşa çıktı, bu Ceza kartını çektin ve bir sonraki turunda ana hamle hakkını kaybedersin.' : 'Bir sonraki turunda ana hamle hakkını da kaybedersin.', 'ceza', 1700); } break;
         case 'destroy': SND.play('hit'); break;
         case 'bonus': SND.play('reward'); if (e.p === this.me) this.toast('Aşama Ödülü: +' + e.pts + ' puan'); break;
         case 'freeze': SND.play('shield'); break;
@@ -324,9 +372,9 @@
     if (e.p !== this.me) this.toast(v.players[e.p].name + ': ' + R.CARDS[e.card].name);
   };
   // Kendi Ödül/Ceza kartın: sen "Tamam" diyene kadar ekranda kalır, okunabilir
-  GameUI.prototype.reveal = function (key, title, why, kind) {
+  GameUI.prototype.reveal = function (key, title, why, kind, delay) {
     const c = R.CARDS[key]; const back = Art.BACKS[c.deck];
-    this.revealQ = (this.revealQ || Promise.resolve()).then(() => new Promise(res => {
+    this.revealQ = (this.revealQ || Promise.resolve()).then(() => new Promise(r => setTimeout(r, delay || 0))).then(() => new Promise(res => {
       const d = el('div', 'reveal stay ' + (kind || '')); d.innerHTML = `<div class="rv-title">${esc(title)}</div><div class="rv"><div class="card-face img"><img src="${back}" alt=""></div></div><div class="rv-info"><b>${esc(c.name)}</b><p>${esc(c.text)}</p>${why ? `<p class="rv-why">${esc(why)}</p>` : ''}<button class="plaque sm rv-ok"><span>Tamam</span></button></div>`;
       document.body.appendChild(d); const rv = d.querySelector('.rv'); SND.play('cardFlip');
       rv.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'forwards' });
@@ -704,7 +752,8 @@
     const items = hand.map(k => { const why = this.cardUseReason(k) || (this.hasTargets(k) ? null : R.CARDS[k].name + ': şu an uygun hedef yok.');
       return `<div class="hs-item${k === focusKey ? ' focus' : ''}" data-k="${k}"><div class="hs-card">${Art.cardFace(k)}</div>${why ? `<div class="hs-why">${esc(why)}</div>` : `<button class="plaque sm hs-use" data-k="${k}"><span>Kullan</span></button>`}</div>`; }).join('');
     this.app.modal('Elindeki kartlar', `<div class="hand-sheet">${items}</div><p class="note" style="text-align:center;margin:6px 0 0">Kullanmak istediğin kartın altındaki <b>Kullan</b>’a bas; sonra haritada parlayan yere dokun.</p>`);
-    document.querySelectorAll('.hs-use').forEach(b => b.onclick = () => { this.app.closeModal(); this.aimCard(b.dataset.k); });
+    document.querySelectorAll('.hs-use').forEach(b => b.onclick = ev => { ev.stopPropagation(); this.app.closeModal(); this.aimCard(b.dataset.k); });
+    document.querySelectorAll('.hs-item').forEach(it => it.onclick = () => { const b = it.querySelector('.hs-use'); if (b) { this.app.closeModal(); this.aimCard(it.dataset.k); } else { const w = it.querySelector('.hs-why'); this.toast(w ? w.textContent : 'Bu kart şu an kullanılamaz.', 'err'); } });
     const f = document.querySelector('.hs-item.focus'); if (f) f.scrollIntoView({ inline: 'center', block: 'nearest' });
   };
   GameUI.prototype.zoomCard = function (k) {

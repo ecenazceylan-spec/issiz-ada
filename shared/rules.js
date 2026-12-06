@@ -61,7 +61,7 @@
   const TYPE_NAME = { ev: 'ev', yol: 'yol', liman: 'iskele', tersane: 'tersane' };
   const TURN_SECONDS = 30;
   const SHIP_MAX = 4, SHIP_HP = 2, MOVE_RANGE = 3, HAND_LIMIT = 4, START_HAND = 2;
-  const WIN = { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 3, puan: 35 };
+  const WIN = { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 3, puan: 50 };
   const STAGE_GOALS = { 1: { ev: 2, yol: 2 }, 2: { ev: 3, yol: 3, liman: 1, tersane: 1, gemi: 1 }, 3: WIN };
   const STAGE_NAMES = { 1: 'Kayıp Topraklar', 2: 'Yelkenlerin Yükselişi', 3: 'Denizlerin Hâkimiyeti' };
   const FACTIONS = [
@@ -98,7 +98,7 @@
     s3_rota_degisikligi: { deck: 3, copies: 2, name: 'Rota Değişikliği', cat: 'denizcilik', text: 'Bir geminin hareketini tamamladıktan sonra 1 deniz birimi daha farklı bir yöne ilerlet.' },
     s3_filo_hareketi: { deck: 3, copies: 2, name: 'Filo Hareketi', cat: 'denizcilik', text: 'İki gemini aynı turda hareket ettir.' },
     s3_guvenli_gecis: { deck: 3, copies: 2, name: 'Güvenli Geçiş', cat: 'savunma', text: 'Bir gemini bu tur rakibin hareket engelleme kartlarından koru.' },
-    s3_deniz_ablukasi: { deck: 3, copies: 3, name: 'Deniz Ablukası', cat: 'saldiri', text: 'Rakibinin bir gemisi sonraki deniz hamlesini yapamaz.' },
+    s3_deniz_ablukasi: { deck: 3, copies: 5, name: 'Deniz Ablukası', cat: 'saldiri', text: 'Rakibinin bir gemisi sonraki deniz hamlesini yapamaz.' },
     s3_yapi_sabotaji: { deck: 3, copies: 4, name: 'Yapı Sabotajı', cat: 'saldiri', text: 'Rakibinin bir yapısına saldır. Savunulmazsa yapı hasar alır ve +2 puan kazanırsın.' },
     s3_liman_baskini: { deck: 3, copies: 3, name: 'Liman Baskını', cat: 'saldiri', text: 'Gemin rakip adanın kıyısındaysa rakibin iskelesine saldırabilirsin.' },
     s3_gemi_engeli: { deck: 3, copies: 3, name: 'Gemi Engeli', cat: 'saldiri', text: 'Rakibin seçtiğin gemisi bir sonraki hareketinde en fazla 1 deniz birimi ilerleyebilir.' },
@@ -254,7 +254,7 @@
   // ---------------------------------------------------------------- YARDIMCILAR
   function addLog(state, pi, text, kind) { state.log.push({ t: state.log.length + 1, turn: state.turn ? state.turn.n : 0, p: pi, text, kind: kind || 'info' }); if (state.log.length > 400) state.log.splice(0, state.log.length - 400); }
   function ev(state, e) { state.events.push(e); }
-  function addScore(state, pi, d) { state.players[pi].score += d; }
+  function addScore(state, pi, d, why) { state.players[pi].score += d; if (d < 0) ev(state, { type: 'score', p: pi, d, why: why || '' }); }
   function story(state, pi, text) { ev(state, { type: 'story', p: pi, text }); addLog(state, pi, '“' + text + '”', 'story'); }
   function useAction(state) { state.turn.actions--; state.turn.baseUsed = state.turn.actions <= 0; }
 
@@ -288,13 +288,13 @@
   }
   function removeStructure(state, st, why) {
     const p = state.players[st.owner];
-    if (!st.damaged && !st.pending) addScore(state, st.owner, -POINTS[st.type]);
+    if (!st.damaged && !st.pending) addScore(state, st.owner, -POINTS[st.type], TYPE_NAME[st.type] + ' yapın yıkıldı' + (why ? ' (' + why + ')' : ''));
     state.ships.filter(x => x.inPort === st.id).forEach(x => { const other = playerStructs(state, st.owner, 'liman').find(o => o.id !== st.id); if (other) x.inPort = other.id; else { const cell = neighbors(st.cell).find(n => isSea(n) && !shipAt(state, n)); if (cell != null) { x.inPort = null; x.cell = cell; } } });
     state.structures = state.structures.filter(x => x !== st);
     ev(state, { type: 'destroy', p: st.owner, struct: st.id, cell: st.cell, kind: st.type });
     addLog(state, st.owner, p.name + ' kaptanın ' + TYPE_NAME[st.type] + ' yapısı yıkıldı' + (why ? ' (' + why + ')' : '') + '.', 'battle');
   }
-  function damageStruct(state, st) { if (!st.damaged && !st.pending) addScore(state, st.owner, -POINTS[st.type]); st.damaged = true; ev(state, { type: 'sabotage', struct: st.id, cell: st.cell, p: st.owner }); }
+  function damageStruct(state, st) { if (!st.damaged && !st.pending) addScore(state, st.owner, -POINTS[st.type], TYPE_NAME[st.type] + ' yapın hasar gördü'); st.damaged = true; ev(state, { type: 'sabotage', struct: st.id, cell: st.cell, p: st.owner }); }
   function repairStruct(state, st) { st.damaged = false; if (!st.pending) addScore(state, st.owner, POINTS[st.type]); ev(state, { type: 'repair', p: st.owner, struct: st.id }); }
 
   function produceShip(state, pi, port) {
@@ -314,7 +314,7 @@
   function damageShip(state, attackerPi, target, amount, how) { target.hp -= amount; ev(state, { type: 'hit', p: attackerPi, ship: target.id, hp: Math.max(0, target.hp), how }); if (target.hp <= 0) sinkShip(state, target, attackerPi); }
   function sinkShip(state, ship, byPi, reason) {
     const owner = state.players[ship.owner];
-    state.ships = state.ships.filter(s => s !== ship); addScore(state, ship.owner, POINTS.kayip); owner.stats.kaybedilen++;
+    state.ships = state.ships.filter(s => s !== ship); addScore(state, ship.owner, POINTS.kayip, byPi != null && byPi !== ship.owner ? 'gemin batırıldı' : 'gemini kaybettin' + (reason ? ' (' + reason.replace(/[.\s]+$/, '') + ')' : '')); owner.stats.kaybedilen++;
     if (byPi != null && byPi !== ship.owner) { addScore(state, byPi, POINTS.batirma); state.players[byPi].stats.batirilan++; addLog(state, byPi, state.players[byPi].name + ', ' + owner.name + ' kaptanın gemisini batırdı (+2 / −5).', 'battle'); }
     else addLog(state, ship.owner, owner.name + ' bir gemisini kaybetti (−5). ' + (reason || ''), 'battle');
     ev(state, { type: 'sink', p: ship.owner, ship: ship.id, cell: ship.cell, by: byPi }); story(state, ship.owner, STORY.batis);

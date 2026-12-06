@@ -959,3 +959,18 @@ body.aiming #hand .hand-card { transition: transform .25s; }
   .rewards { left: calc(10px + var(--safe-l)) !important; bottom: calc(26px + var(--safe-b)) !important; }
   .hand.packed { left: 50% !important; transform: translateX(-40%); }
 }
+/* Savaş bildirimi ve puan kaybı nedenleri */
+.battle-banner { position: fixed; z-index: 60; left: 50%; top: calc(74px + var(--safe-t, 0px)); transform: translate(-50%, -12px); max-width: min(720px, 86vw); padding: 9px 18px; border-radius: 12px; background: linear-gradient(#5a1a0e, #2e0c06); border: 2px solid #e08a3a; color: #ffe6c8; font: 700 16px var(--head); text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,.6); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; }
+.battle-banner.show { opacity: 1; transform: translate(-50%, 0); }
+.score-notes { position: fixed; z-index: 61; left: 50%; transform: translateX(-50%); top: calc(122px + var(--safe-t, 0px)); display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.score-note { background: rgba(30,16,6,.92); border: 2px solid #b8893a; color: #ffe6a8; border-radius: 10px; padding: 6px 14px; font: 600 14px var(--head); text-align: center; box-shadow: 0 4px 12px rgba(0,0,0,.6); animation: snIn .35s ease-out; max-width: 80vw; }
+.score-note b { color: #ff8a70; margin-right: 6px; } .score-note small { display: block; font-size: 12px; color: #e9cf95; font-weight: 500; }
+.score-note.mine { border-color: #ff6a50; background: linear-gradient(#4a140a, #2a0a04); font-size: 15px; }
+.score-note.out { opacity: 0; transition: opacity .5s; }
+@keyframes snIn { from { opacity: 0; transform: translateY(-8px) scale(.95); } }
+@media (max-height: 520px) { .battle-banner { top: 44px; font-size: 12px; padding: 5px 12px; } .score-notes { top: 78px; } .score-note { font-size: 11.5px; padding: 4px 10px; } .score-note.mine { font-size: 12px; } .score-note small { font-size: 10px; } }
+@media (orientation: portrait) { .battle-banner { top: 86px; } .score-notes { top: 140px; } }
+.score-notes { left: calc(14px + var(--safe-l)); transform: none; top: calc(64px + var(--safe-t, 0px)); align-items: flex-start; }
+.score-note { text-align: left; max-width: 300px; }
+@media (max-height: 520px) { .score-notes { left: calc(52px + var(--safe-l)); top: 44px; } .score-note { max-width: 230px; } }
+@media (orientation: portrait) { .score-notes { top: 140px; left: 8px; } }

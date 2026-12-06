@@ -105,10 +105,16 @@ Deniz savaşı ve sabotaj hâlâ az görülüyor (oyun başına ortalama 0,2–0
 - **Kıyı saldırısı (yeni):** 3. aşamada gemin rakip adanın kıyısına yanaşınca hemen yanındaki ev, yol, iskele ya da tersaneye ateş açabilir (ana hamle). Savunulmazsa yapı hasar alır, saldıran +2 puan kazanır. Güçlü Savunma, Koruma Kalkanı ve Kıyı Savunması bu saldırıya karşı da geçerlidir. Saldırı yapan gemi rakip kıyısında bir tur daha kalabilir.
 - **Gemi menzili:** bir hamlede 2 yerine **3** deniz birimi.
 - **Filo sınırı:** her kaptanın en fazla **4** gemisi olabilir (gemi üreterek hızla puan toplamayı sınırlar).
-- **Zafer puanı:** 35 olarak kaldı. Saldırı kartları çoğaltıldı (Yapı Sabotajı 4'er, Yol Engeli, İnşaat Gecikmesi, Deniz Ablukası, Liman Baskını, Gemi Engeli 3'er).
+- **Zafer puanı:** 50. Saldırı kartları çoğaltıldı (Yapı Sabotajı 4'er, Yol Engeli, İnşaat Gecikmesi, Deniz Ablukası, Liman Baskını, Gemi Engeli 3'er).
 - **Hamle süresi:** her hamle için 30 saniye. Süre dolarsa sıra kendiliğinden geçer. Yerel oyunda Ayarlar'dan kapatılabilir; eğitimde süre yoktur.
 
 ## Telefon, ödül/ceza ve saldırgan rakip (güncelleme)
 - Telefonda el kartları haritayı kapatmasın diye tek bir **Kartların** destesine toplandı; dokununca kartlar büyük açılır, **Kullan** ile seçilir.
 - Kendi Ödül/Ceza kartın ekranda **Tamam**’a basana kadar kalır; neden geldiği yazar. Rakibin aldığı kart gösterilmez, yalnızca kısa bir bildirim çıkar.
 - Bilgisayar kaptanlar artık saldırı kartlarını ve gemi saldırılarını sık kullanır (oyun başına ortalama 12 saldırı).
+
+## Saldırı görünürlüğü ve puan nedenleri (güncelleme)
+- Zafer puanı **50**. Deniz Ablukası kartı 5 adet; bilgisayar kaptanlar abluka taktiğini sık kullanır.
+- Gemi saldırısında kamera olaya kayar, toplar ve patlama büyük görünür; hedefin üstünde İSABET / HASAR / BATTI / SAVUNULDU yazar; üstte kim kime saldırdı yazar.
+- Saldırın bir savunmaya (Kıyı Savunması, Koruma Kalkanı, Filo Koruması, Güçlü Savunma) takılırsa, saldırıdan sonra hangi savunmanın olduğu ve sonucu yazılır.
+- Puanın düştüğünde ekranın sol üstünde nedeni yazar (ör. “−2 puan · Ev yapın hasar gördü · Kaptan Lodos, Yapı Sabotajı kartıyla”).

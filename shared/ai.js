@@ -108,7 +108,7 @@
     if (tk.kind === 'trade' && p.hand.length) { const r = s.players.find(o => o.idx !== pi && o.handCount > 0); if (r) return { type: 'token', token: tk.id, params: { target: r.idx, give: p.hand.find(k => R.CARDS[k].deck !== p.stage) || p.hand[0] } }; }
     return null;
   }
-  const AGGRO = 20;
+  const AGGRO = 14;
   function nextAction(fullState, pi, opts) {
     const s = R.viewFor(fullState, pi), p = s.players[pi], t = s.turn;
     if (s.winner != null) return null;
@@ -129,6 +129,7 @@
       if (a.card === 's3_deniz_kesfi') v += 3;
       // Saldırgan kaptan: rakibe zarar veren hamleler öne çıkar (oyun daha çekişmeli)
       if (a.type === 'bombard' || a.type === 'attack' || (a.type === 'card' && R.CARDS[a.card].cat === 'saldiri')) v += AGGRO;
+      if ((a.type === 'blockade' && !s.ships.some(x => x.id === a.ship && x.blockading != null)) || a.card === 's3_deniz_ablukasi') v += 8; // abluka kaptanların sık başvurduğu bir taktik
       if (opts && opts.noise) v += (Math.random() - 0.5) * opts.noise;
       if (v > bv) { bv = v; best = a; }
     }

@@ -29,7 +29,7 @@ function endRound(s) { const n = s.players.length; for (let i = 0; i < n; i++) R
   const s = game(4, 7);
   ok(s.players.every(p => p.hand.length === 2 && new Set(p.hand.map(R.nameOf)).size === 2), 'başlangıçta 2 farklı kart');
   ok(new Set(s.players.map(p => p.hand.slice().sort().join())).size > 1, 'herkese aynı kartlar gelmez');
-  ok(cardTotal(s) === TOTAL && TOTAL === 21 + 19 + 32 + 12 + 6, 'toplam kart sayısı (' + TOTAL + ')');
+  ok(cardTotal(s) === TOTAL && TOTAL === 21 + 19 + 34 + 12 + 6, 'toplam kart sayısı (' + TOTAL + ')');
   const a = game(2, 1), b = game(2, 2); ok(a.decks[1].join() !== b.decks[1].join(), 'desteler her oyunda farklı karışır');
 }
 // --- Bırakılan kartın aynısı geri gelmez

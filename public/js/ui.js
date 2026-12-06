@@ -8,6 +8,17 @@
   const MINI = { ev: 'assets/mini_ev.png', yol: 'assets/mini_yol.png', liman: 'assets/mini_liman.png', tersane: 'assets/mini_tersane.png', gemi: 'assets/mini_gemi.png' };
   const TYPE_NAME = { ev: 'Ev', yol: 'Yol', liman: 'Liman', tersane: 'Tersane', gemi: 'Gemi' };
   const CARD_BACK = window.IssizArt.BACKS;
+  const CARD_DONE = {
+    s1_insaat_destegi: 'bir sonraki turunda 2 ana hamle yapacaksın (masadaki mühürde görünür).',
+    s1_asama_odulu: 'turunu bitirdiğinde +5 puan alacaksın.',
+    s1_yol_engeli: 'seçtiğin rakip bir sonraki turunda yol kuramayacak.',
+    s2_insaat_gecikmesi: 'seçtiğin rakip bir sonraki turunda o yapı türünü kuramayacak.',
+    s2_kiyi_savunmasi: 'seçtiğin yapı bir sonraki sabotaja karşı korunuyor (kalkan simgesi).',
+    s3_filo_korumasi: 'seçtiğin gemi bir sonraki deniz saldırısına karşı korunuyor.',
+    s3_guvenli_gecis: 'gemin bu tur engelleme kartlarından korunuyor.',
+    s3_deniz_ablukasi: 'rakip gemi bir sonraki deniz hamlesini yapamayacak.',
+    s3_gemi_engeli: 'rakip gemi bir sonraki hareketinde en fazla 1 birim gidebilecek.',
+  };
   const BELL_SVG = `<svg viewBox="0 0 80 110"><defs><linearGradient id="bg1" x1="0" x2="1"><stop offset="0" stop-color="#7a5418"/><stop offset=".35" stop-color="#f3d27a"/><stop offset=".6" stop-color="#c99838"/><stop offset="1" stop-color="#5a3a0c"/></linearGradient></defs>
     <rect x="18" y="2" width="44" height="8" rx="3" fill="#4a2c12"/><path d="M40 10 V18" stroke="#3a2410" stroke-width="4"/><circle cx="40" cy="18" r="5" fill="none" stroke="#c99838" stroke-width="3"/>
     <path d="M40 22 C24 22 20 36 20 52 C20 66 16 74 10 80 H70 C64 74 60 66 60 52 C60 36 56 22 40 22Z" fill="url(#bg1)" stroke="#5a3a0c" stroke-width="1.5"/>
@@ -74,7 +85,7 @@
         case 'shield': SND.play('shield'); this.toast((e.why || 'Kalkan') + ' saldırıyı engelledi!'); break;
         case 'shieldUp': SND.play('shield'); break;
         case 'blocked': this.toast(name + ' kaptanın saldırısı başarısız oldu (' + e.why + ').', 'err'); break;
-        case 'card': this.cardFlash(e); if (e.reactive) this.toast(name + ' tepki kartını kullandı: ' + R.CARDS[e.card].name, e.p === this.me ? '' : 'err'); break;
+        case 'card': this.cardFlash(e); if (e.reactive) this.toast(name + ' tepki kartını kullandı: ' + R.CARDS[e.card].name, e.p === this.me ? '' : 'err'); else if (e.p === this.me) this.toast('✓ ' + R.CARDS[e.card].name + ' oynandı: ' + (CARD_DONE[e.card] || R.CARDS[e.card].text)); break;
         case 'odul': if (!(e.p === this.me && events.some(x => x.type === 'stage' && x.p === e.p))) this.reveal(e.card, (e.p === this.me ? 'Ödül kartı: ' : name + ' · Ödül: ') + R.CARDS[e.card].name); SND.play('reward'); break;
         case 'ceza': this.reveal(e.card, (e.p === this.me ? 'Ceza kartı: ' : name + ' · Ceza: ') + R.CARDS[e.card].name); SND.play('error'); break;
         case 'destroy': SND.play('hit'); break;
@@ -431,9 +442,20 @@
         else if (slots.length === 1) a = { type: 'card', card, params: { kind: b[0].type, cell: b[0].cell } };
         else a = { type: 'card', card, params: { builds: b } };
         this.send(a).then(r => { if (r.ok) this.clearMode(); else { m.placed = []; this.setMode(m); } });
-      } else { m.text = `${name}: ${slots.length} yapıyı yerleştir (${m.placed.length}/${slots.length}).`; this.setMode(m); }
+      } else { m.text = `${name}: ${slots.length} yapıyı yerleştir (${m.placed.length}/${slots.length}) — ışıklı alana dokun ya da minyatürü sürükle.`; refresh(); this.setMode(m); }
     };
-    this.setMode(m);
+    // Dokunarak yerleştirme: ışıklı alana dokun, gerekiyorsa yapı türünü seç
+    const typesAt = cell => allowed.filter(t => m.fits(t) && !R.canBuildAt(this.view, this.me, t, cell, m.placed) && !(card === 's1_yol_genisletme' && m.placed.length === 1 && !R.neighbors(m.placed[0].cell).includes(cell)));
+    const refresh = () => { m.hl = {}; R.MAP.land[p.island].forEach(c => { if (typesAt(c).length) m.hl[c] = 'ok'; }); };
+    m.tap = (cell) => {
+      const ts = cell >= 0 ? typesAt(cell) : [];
+      if (!ts.length) return this.toast('Işıklı alanlardan birine dokun.', 'err');
+      if (ts.length === 1) return m.add(ts[0], cell);
+      this.app.modal(name, `<p class="note" style="text-align:center">Bu alana hangi yapıyı kuralım?</p><div class="row" style="justify-content:center">${ts.map(t => `<button class="plaque sm" data-t="${t}"><span>${TYPE_NAME[t] === 'Liman' ? 'İskele' : TYPE_NAME[t]} (+${R.POINTS[t]})</span></button>`).join('')}</div>`);
+      document.querySelectorAll('#modal-body [data-t]').forEach(b => b.onclick = () => { this.app.closeModal(); m.add(b.dataset.t, cell); });
+    };
+    m.text = `${name}: ${slots.length > 1 ? slots.length + ' yapı' : '1 yapı'} kur — ışıklı alana dokun (0/${slots.length}).`;
+    refresh(); this.setMode(m);
   };
   GameUI.prototype.modeMulti = function (card, max) {
     const v = this.view; const ships = R.playerShips(v, this.me).filter(s => s.cell != null);
@@ -616,7 +638,7 @@
       tap: (cell, ship) => {
         const res = spec.resolve(cell, ship); if (!res) { this.toast('Işıklı alanlardan birine dokun ya da “İptal”e bas.', 'err'); return; }
         this.clearMode();
-        if (res.mode) { this.pendingCard = k; res.mode(); return; }
+        if (res.mode) { this.pendingCard = k; res.mode(); if (this.mode && this.mode.kind === 'place' && this.mode.tap && cell >= 0) this.mode.tap(cell); return; }
         const action = { type: 'card', card: k, params: res.params }; const err = R.test(this.view, this.me, action);
         if (err) { this.toast(err, 'err'); return; }
         this.send(action);

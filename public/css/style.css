@@ -734,3 +734,22 @@ body.aiming #hand .hand-card { transition: transform .25s; }
   body.aiming #goals { display: none; }
   .modebar { font-size: 12px; padding: 4px 8px; }
 }
+/* El kitabı: iki yüzlü yaprak */
+.book .flipper { position: absolute; top: 12px; bottom: 12px; right: 12px; width: calc(50% - 12px); transform-origin: left center; transform-style: preserve-3d; z-index: 5; animation: none; box-shadow: none; padding: 0; background: none; overflow: visible; }
+.book .flipper.back-dir { right: auto; left: 12px; transform-origin: right center; }
+.book .flipper.go { animation: bookFlip .7s cubic-bezier(.45,.05,.35,1) forwards; }
+.book .flipper.back-dir.go { animation-name: bookFlipB; }
+@keyframes bookFlip { from { transform: rotateY(0); } to { transform: rotateY(-180deg); } }
+@keyframes bookFlipB { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
+.book .flipper .pf { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 24px rgba(0,0,0,.25); }
+.book .flipper .pf.back { transform: rotateY(180deg); background: linear-gradient(90deg, #f6ecd2, #f1e4c4 90%, #e0cfa4); }
+.book .flipper.back-dir .pf.back { background: linear-gradient(270deg, #f6ecd2, #f1e4c4 90%, #e0cfa4); }
+.book .flipper.back-dir .pf.front { background: linear-gradient(90deg, #f6ecd2, #f1e4c4 90%, #e0cfa4); }
+.book .flipper.hidden { display: none; }
+.book .flipper, .book .flipper.go { animation: none !important; transform-style: flat; }
+.book .flipper { transform-origin: left center; }
+.book .flipper.back-dir { transform-origin: right center; }
+.book .flipper .pf { position: absolute; inset: 0; overflow: hidden; backface-visibility: visible; transform: none !important; box-shadow: 0 0 22px rgba(0,0,0,.3); }
+.book .flipper .pf-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(60,30,10,.6), rgba(60,30,10,0) 70%); opacity: 0; }
+.book .flipper.back-dir .pf-shade { background: linear-gradient(270deg, rgba(60,30,10,.6), rgba(60,30,10,0) 70%); }
+.page { padding-bottom: 34px; }

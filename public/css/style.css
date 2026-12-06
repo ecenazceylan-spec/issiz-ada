@@ -753,3 +753,67 @@ body.aiming #hand .hand-card { transition: transform .25s; }
 .book .flipper .pf-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(60,30,10,.6), rgba(60,30,10,0) 70%); opacity: 0; }
 .book .flipper.back-dir .pf-shade { background: linear-gradient(270deg, rgba(60,30,10,.6), rgba(60,30,10,0) 70%); }
 .page { padding-bottom: 34px; }
+
+/* ---------- Danışman: kenarda küçük düğme, isteğe bağlı açılır ---------- */
+.advisor { width: auto; max-width: min(340px, 36vw); }
+.advisor:not(.open) .adv-head { width: auto; padding: 4px 12px 4px 4px; border-radius: 26px; gap: 8px; max-width: 260px; }
+.advisor.open { width: min(340px, 36vw); }
+.adv-ic { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: radial-gradient(circle at 40% 35%, #f6e4b4, #c79a48 60%, #7a5520); box-shadow: inset 0 0 0 1px #fff3c8, 0 2px 4px rgba(0,0,0,.5); font-style: normal; }
+.advisor.open .adv-head { padding: 6px 10px 6px 6px; }
+.advisor:not(.open) #adv-short { font-size: 12px; opacity: .95; }
+.advisor:not(.open) #adv-tog { display: none; }
+.guide-portrait { cursor: pointer; }
+.guide.mini .guide-bubble { display: none; }
+
+/* ---------- Telefon (yatay): oyun alanına yer aç ---------- */
+@media (max-height: 460px) and (orientation: landscape) {
+  :root { --tray-h: 74px; --card-w: 52px; }
+  .tray-wood { inset: 14px 0 0; }
+  .pl { padding: 2px 8px 2px 2px; gap: 5px; border-radius: 20px 6px 6px 20px; } .pl .pt { width: 26px; height: 26px; } .pl .nm { font-size: 10px; max-width: 70px; } .pl .score { font-size: 12px; } .pl .stg, .pl .stage { font-size: 9px; padding: 0 4px; } .pl .bn { display: none; }
+  .players { top: calc(3px + var(--safe-t)); gap: 4px; }
+  .minimap-wrap { display: none; }
+  .corner-left { flex-direction: column; align-items: flex-start; gap: 4px; bottom: calc(var(--tray-h) + 4px + var(--safe-b)); }
+  .corner-btns { flex-direction: column; gap: 4px; } .icon-btn { width: 30px; height: 30px; font-size: 13px; }
+  .mini { width: 40px; height: 56px; } .mini img { width: 34px; height: 34px; } .mini .lbl { font-size: 8px; } .mini .pts { font-size: 8px; padding: 0 3px; top: 0; right: 0; } .mini.locked::after { font-size: 11px; top: 14px; }
+  .inventory { left: calc(4px + var(--safe-l)); bottom: calc(3px + var(--safe-b)); gap: 1px; }
+  .rewards { left: calc(212px + var(--safe-l)); bottom: calc(8px + var(--safe-b)); } .token-seal { width: 38px; height: 38px; font-size: 7px; }
+  .hand { left: calc(260px + var(--safe-l)); right: calc(116px + var(--safe-r)); width: auto; bottom: calc(4px + var(--safe-b)); height: 80px; }
+  .deck { width: 44px; height: 64px; right: calc(60px + var(--safe-r)); bottom: calc(6px + var(--safe-b)); } .deck .dlabel { font-size: 8px; }
+  .bell { width: 46px; height: 62px; right: calc(6px + var(--safe-r)); bottom: calc(4px + var(--safe-b)); } .bell .lbl { font-size: 8px; }
+  .goals { bottom: calc(var(--tray-h) + 4px + var(--safe-b)); padding: 3px 5px; } .goal { font-size: 11px; padding: 0; } .goal img { width: 16px; height: 14px; }
+  .modebar { top: calc(36px + var(--safe-t)); font-size: 11.5px; padding: 3px 4px 3px 10px; gap: 6px; max-width: 64vw; white-space: nowrap; }
+  .modebar #mode-text { overflow: hidden; text-overflow: ellipsis; } .modebar .mini-btn { font-size: 11px; padding: 3px 8px; }
+  .toasts { top: calc(60px + var(--safe-t)); max-width: 62vw; } .toast { font-size: 11.5px; padding: 3px 9px; line-height: 1.3; } .toast.story { font-size: 12px; max-width: 62vw; }
+  .advisor { top: calc(3px + var(--safe-t)); left: calc(4px + var(--safe-l)); }
+  .advisor:not(.open) .adv-head { padding: 2px; border-radius: 50%; } .advisor:not(.open) #adv-short { display: none; }
+  .adv-ic { width: 30px; height: 30px; font-size: 16px; }
+  .advisor.open { width: min(300px, 46vw); max-height: calc(100% - var(--tray-h) - 12px); }
+  .guide { top: calc(36px + var(--safe-t)); left: calc(4px + var(--safe-l)); gap: 6px; max-width: min(360px, 50vw); }
+  .guide-portrait { width: 38px; height: 38px; }
+  .guide-bubble { font-size: 12px; line-height: 1.35; padding: 6px 8px; max-height: 52vh; overflow: auto; }
+  .guide-bubble::before { top: 10px; }
+  .guide-btns { margin-top: 4px; gap: 4px; } .guide-btns .mini-btn { font-size: 10.5px; padding: 3px 8px; }
+  .guide-arrow::before { font-size: 26px; top: -38px; left: -12px; } .guide-arrow::after { width: 44px; height: 44px; left: -22px; top: -22px; }
+  body.aiming #hand { transform: translateY(40%) scale(.85); }
+}
+@media (max-height: 460px) and (orientation: landscape) { .deck .dlabel { display: none; } .pl .nm { max-width: 86px; } }
+/* El kitabı: 3B sayfa çevirme */
+.book { perspective: 3400px; perspective-origin: 50% 40%; }
+.book .leaf3d { position: absolute; top: 12px; bottom: 12px; right: 12px; width: calc(50% - 12px); z-index: 6; transform-style: preserve-3d; transform-origin: left center; pointer-events: none; }
+.book .leaf3d.back-dir { right: auto; left: 12px; transform-origin: right center; }
+.book .leaf3d .lf-face { position: absolute; inset: 0; margin: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 0 18px rgba(0,0,0,.28); flex: none; }
+.book .leaf3d .lf-back { transform: rotateY(180deg); }
+.book .leaf3d .lf-light { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+/* ön yüz: sırttan uzaklaştıkça kıvrım gölgesi, arka yüz: sırta yakın ışık */
+.book .leaf3d:not(.back-dir) .lf-front .lf-light { background: linear-gradient(90deg, rgba(40,20,5,.0) 0%, rgba(40,20,5,.25) 55%, rgba(255,250,230,.25) 80%, rgba(40,20,5,.35) 100%); }
+.book .leaf3d:not(.back-dir) .lf-back .lf-light { background: linear-gradient(270deg, rgba(40,20,5,0) 0%, rgba(40,20,5,.25) 55%, rgba(255,250,230,.25) 80%, rgba(40,20,5,.35) 100%); }
+.book .leaf3d.back-dir .lf-front .lf-light { background: linear-gradient(270deg, rgba(40,20,5,0) 0%, rgba(40,20,5,.25) 55%, rgba(255,250,230,.25) 80%, rgba(40,20,5,.35) 100%); }
+.book .leaf3d.back-dir .lf-back .lf-light { background: linear-gradient(90deg, rgba(40,20,5,0) 0%, rgba(40,20,5,.25) 55%, rgba(255,250,230,.25) 80%, rgba(40,20,5,.35) 100%); }
+@property --sh { syntax: '<number>'; inherits: false; initial-value: 0; }
+.page.under-shadow { box-shadow: inset 0 0 0 9999px rgba(30,15,5,calc(var(--sh) * .22)); }
+.page.left.under-shadow { background-image: linear-gradient(90deg, rgba(30,15,5,0) 40%, rgba(30,15,5,calc(var(--sh) * .35))), linear-gradient(90deg, #f6ecd2, #f1e4c4 90%, #e0cfa4); }
+.page.right.under-shadow { background-image: linear-gradient(270deg, rgba(30,15,5,0) 40%, rgba(30,15,5,calc(var(--sh) * .35))), linear-gradient(270deg, #f6ecd2, #f1e4c4 90%, #e0cfa4); }
+.book .flipper.hidden { display: none; }
+.book .leaf3d.single-leaf { left: 12px; right: 12px; width: auto; transform-origin: left center; }
+.book .leaf3d.single-leaf.back-dir { transform-origin: right center; }
+.book.single .leaf3d.single-leaf { left: 6px; right: 6px; top: 6px; bottom: 6px; }

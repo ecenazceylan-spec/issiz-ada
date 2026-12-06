@@ -263,21 +263,36 @@
     document.documentElement.style.setProperty('--book-fs', app.settings.bookFs + 'px');
     const show = (node, i) => { if (i >= ps.length) { node.innerHTML = '<div style="height:100%;display:flex;align-items:center;justify-content:center;opacity:.5"><img src="assets/logo.png" style="width:60%"></div>'; return; } node.innerHTML = `<h2>${ps[i].t}</h2>${ps[i].h}<div class="pnum">${i + 1}</div>`; node.scrollTop = 0; };
     const L = $('#page-left'), Rp = $('#page-right'), f = $('#page-flip');
-    clearTimeout(renderBook.t); f.classList.add('hidden'); f.innerHTML = '';
+    clearTimeout(renderBook.t); f.getAnimations().forEach(x => x.cancel()); f.className = 'flipper hidden'; f.innerHTML = ''; L.classList.remove('under-shadow'); Rp.classList.remove('under-shadow');
     if (dir && !single) {
-      // Sayfa çevirme: yaprak sırta doğru katlanır, öbür tarafta yeni sayfayla açılır; yazılar hiçbir an ters görünmez
+      // 3B sayfa çevirme: yaprak sırttan kalkar, döner ve öbür sayfaya kapanır.
+      // Ön yüzde eski sayfa, arka yüzde yeni sayfa vardır; kıvrımda ışık ve gölge oluşur, yazılar hiçbir an ters görünmez.
       const tmp = document.createElement('div'); const html = i => { show(tmp, i); return tmp.innerHTML; };
       const oldHtml = (dir > 0 ? Rp : L).innerHTML, newHtml = html(dir > 0 ? bookIdx : bookIdx + 1);
       if (dir > 0) show(Rp, bookIdx + 1); else show(L, bookIdx);
-      f.className = 'flipper' + (dir > 0 ? '' : ' back-dir'); f.innerHTML = `<div class="pf page ${dir > 0 ? 'right' : 'left'}">${oldHtml}</div><i class="pf-shade"></i>`;
-      const a1 = f.animate([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: 330, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
-      f.querySelector('.pf-shade').animate([{ opacity: 0 }, { opacity: .55 }], { duration: 330, fill: 'forwards' });
-      a1.onfinish = () => {
-        f.className = 'flipper' + (dir > 0 ? ' back-dir' : ''); f.innerHTML = `<div class="pf page ${dir > 0 ? 'left' : 'right'}">${newHtml}</div><i class="pf-shade"></i>`;
-        a1.cancel(); f.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 360, easing: 'cubic-bezier(.1,.4,.5,1)', fill: 'forwards' });
-        f.querySelector('.pf-shade').animate([{ opacity: .55 }, { opacity: 0 }], { duration: 360, fill: 'forwards' });
-      };
-      renderBook.t = setTimeout(() => { if (dir > 0) show(L, bookIdx); else show(Rp, bookIdx + 1); f.classList.add('hidden'); f.innerHTML = ''; f.getAnimations().forEach(x => x.cancel()); }, 720);
+      const fwd = dir > 0, D = 900;
+      f.className = 'leaf3d' + (fwd ? '' : ' back-dir');
+      f.innerHTML = `<div class="lf-face lf-front page ${fwd ? 'right' : 'left'}">${oldHtml}<i class="lf-light"></i></div><div class="lf-face lf-back page ${fwd ? 'left' : 'right'}">${newHtml}<i class="lf-light"></i></div>`;
+      const under = fwd ? Rp : L; under.classList.add('under-shadow');
+      const ang = fwd ? -180 : 180;
+      const anim = f.animate([
+        { transform: 'rotateY(0deg) translateZ(0)' },
+        { transform: `rotateY(${ang * 0.25}deg) translateZ(6px) skewY(${fwd ? -1.5 : 1.5}deg)`, offset: 0.25 },
+        { transform: `rotateY(${ang * 0.5}deg) translateZ(10px) skewY(0deg)`, offset: 0.5 },
+        { transform: `rotateY(${ang * 0.78}deg) translateZ(5px) skewY(${fwd ? 1.2 : -1.2}deg)`, offset: 0.78 },
+        { transform: `rotateY(${ang}deg) translateZ(0)` },
+      ], { duration: D, easing: 'cubic-bezier(.45,.1,.35,1)', fill: 'forwards' });
+      f.querySelectorAll('.lf-front .lf-light').forEach(l => l.animate([{ opacity: 0 }, { opacity: .55, offset: .48 }, { opacity: .7 }], { duration: D, fill: 'forwards' }));
+      f.querySelectorAll('.lf-back .lf-light').forEach(l => l.animate([{ opacity: .7 }, { opacity: .5, offset: .52 }, { opacity: 0 }], { duration: D, fill: 'forwards' }));
+      under.animate([{ '--sh': 0 }, { '--sh': 1, offset: .5 }, { '--sh': 0 }], { duration: D });
+      renderBook.t = setTimeout(() => { if (fwd) show(L, bookIdx); else show(Rp, bookIdx + 1); under.classList.remove('under-shadow'); anim.cancel(); f.className = 'flipper hidden'; f.innerHTML = ''; }, D + 30);
+    } else if (dir && single) {
+      // Tek sayfa (telefon): eski sayfa sol kenarından kalkıp açılır, altından yeni sayfa görünür
+      const oldHtml = L.innerHTML; show(L, bookIdx);
+      f.className = 'leaf3d single-leaf' + (dir > 0 ? '' : ' back-dir'); f.innerHTML = `<div class="lf-face lf-front page left">${oldHtml}<i class="lf-light" style="background:linear-gradient(90deg,rgba(40,20,5,0),rgba(40,20,5,.35))"></i></div>`;
+      const a = f.animate([{ transform: 'rotateY(0deg)' }, { transform: `rotateY(${dir > 0 ? -95 : 95}deg)` }], { duration: 560, easing: 'cubic-bezier(.5,.05,.6,1)', fill: 'forwards' });
+      f.querySelector('.lf-light').animate([{ opacity: 0 }, { opacity: .8 }], { duration: 560, fill: 'forwards' });
+      renderBook.t = setTimeout(() => { a.cancel(); f.className = 'flipper hidden'; f.innerHTML = ''; }, 600);
     } else { show(L, bookIdx); if (!single) show(Rp, bookIdx + 1); }
     $('#book-num').textContent = single ? `${bookIdx + 1} / ${ps.length}` : `${bookIdx + 1}–${Math.min(bookIdx + 2, ps.length)} / ${ps.length}`;
     $('#book-toc').innerHTML = ps.map((p, i) => `<button data-i="${i}">${p.t}</button>`).join('');
@@ -333,14 +348,15 @@
       { t: 'Top ateşi! Gemi battı. <b>Savunma</b> kartları (Güçlü Savunma, Filo Koruması, Kıyı Savunması) gemilerini ve yapılarını korur: korunan hedefe saldıran kaptan bir sonraki turunda temel hamle hakkını kaybeder ve bir <b>Ceza kartı</b> çeker. Gemiler hareket ederken en fazla <b>2 altıgen</b> gider; rakip kıyısına giren gemi bir sonraki turunda geri çekilmelidir.', next: true },
       { t: '<b>Zafer koşulu:</b> aynı anda en az 3 ev, 3 yol, 1 liman, 1 tersane, 3 gemi ve 35 puan. Sağdaki görev göstergesi ilerlemeni gösterir. Eğitim burada bitiyor; bu eğitimdeki hamleler gerçek oyuna aktarılmaz. İyi rüzgârlar kaptan!', arrow: at('#goals'), next: true, last: true },
     ];
-    $('#guide').classList.remove('hidden'); $('.guide-portrait').innerHTML = Art.portrait(2, 2);
+    $('#guide').classList.remove('hidden', 'mini'); $('.guide-portrait').innerHTML = Art.portrait(2, 2);
+    $('.guide-portrait').onclick = () => $('#guide').classList.toggle('mini'); $('.guide-portrait').title = 'Anlatımı küçült / aç';
     $('#guide-skip').onclick = () => { this.end(); app.toMenu(); };
     $('#guide-next').onclick = () => this.advance();
     this.show();
     this.timer = setInterval(() => this.place(), 200);
   }
   Tutorial.prototype.show = function () {
-    const s = this.steps[this.i]; $('#guide-text').innerHTML = s.t; $('#guide-next').classList.toggle('hidden', !s.next); $('#guide-next').textContent = s.last ? 'Eğitimi Bitir' : 'Devam';
+    const s = this.steps[this.i]; $('#guide').classList.remove('mini'); $('#guide-text').innerHTML = s.t; $('#guide-next').classList.toggle('hidden', !s.next); $('#guide-next').textContent = s.last ? 'Eğitimi Bitir' : 'Devam';
     if (s.focus) setTimeout(() => app.ui.board.focusIsland(this.ctrl.state.players[0].island, app.ui.board.minZoom() * 1.8), 300);
     this.place();
   };

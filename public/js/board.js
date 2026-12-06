@@ -412,6 +412,13 @@
     const z = clamp(Math.min(n.w / w, n.h / h), this.minZoom(), 1.6);
     this.focus((x0 + x1) / 2, (y0 + y1) / 2, z);
   };
+  // Verilen hücreleri (ör. kart hedefleri) serbest alana sığdır
+  Board.prototype.fitCells = function (cells, pad) {
+    if (!cells.length) return; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    cells.forEach(c => { const p = CENTERS[c]; if (!p) return; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); });
+    const m = (pad || 1.6) * S, n = this.inner(); const w = x1 - x0 + m * 2, h = (y1 - y0 + m * 2) * K;
+    this.focus((x0 + x1) / 2, (y0 + y1) / 2, clamp(Math.min(n.w / w, n.h / h), this.minZoom(), 1.6));
+  };
   Board.prototype.focusIsland = function (i, z) { const isl = ALL_ISL[i]; const c = CENTERS[R.cellId(isl.c, isl.r)]; this.focus(c.x, c.y, z); };
   Board.prototype.pan = function (dx, dy) { this.camT = null; this.cam.x -= dx / this.cam.z; this.cam.y -= dy / this.cam.z; this.clampCam(); };
   Board.prototype.zoomAt = function (f, sx, sy) {

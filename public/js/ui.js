@@ -167,13 +167,13 @@
   };
   GameUI.prototype.renderHand = function () {
     const box = $('#hand'); const p = this.view.players[this.me]; const hand = p.hand.slice();
-    const key = hand.join(',') + '|' + (this.mode && this.mode.card || '') + '|' + (this.hiddenCard || '') + '|' + (this.myTurn() ? hand.map(k => this.cardUseReason(k) ? 0 : 1).join('') : '-');
+    const key = hand.join(',') + '|' + (this.mode && this.mode.card || '') + '|' + (this.hiddenCard || '') + '|' + (this.myTurn() ? hand.map(k => this.cardUseReason(k) || !this.hasTargets(k) ? 0 : 1).join('') + ':' + this.view.version : '-');
     if (box.dataset.k === key) return; box.dataset.k = key; box.innerHTML = '';
     const n = hand.length, W = box.clientWidth || 400, cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--card-w')) || 112;
     const spread = Math.min(cw * 0.92, (W - cw) / Math.max(1, n - 1));
     hand.forEach((k, i) => {
       const d = el('div', 'hand-card'); d.dataset.card = k;
-      if (this.myTurn()) d.classList.add(this.cardUseReason(k) ? 'cant' : 'can');
+      if (this.myTurn()) d.classList.add(this.cardUseReason(k) || !this.hasTargets(k) ? 'cant' : 'can');
       d.innerHTML = Art.cardFace(k);
       const off = (i - (n - 1) / 2), ang = off * 5, x = off * spread, y = Math.abs(off) * 6;
       d.style.transform = `translate(calc(-50% + ${x}px), ${y}px) rotate(${ang}deg)`; d.dataset.base = d.style.transform;
@@ -208,7 +208,7 @@
   };
 
   // ------------------------------------------------------------------ bildirimler
-  GameUI.prototype.toast = function (text, cls) { const t = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(text)); $('#toasts').appendChild(t); setTimeout(() => t.remove(), 4200); if (cls === 'err') SND.play('error'); };
+  GameUI.prototype.toast = function (text, cls) { const t = el('div', 'toast' + (cls ? ' ' + cls : ''), esc(text)); $('#toasts').appendChild(t); setTimeout(() => t.remove(), innerHeight < 500 ? 2600 : 4200); if (cls === 'err') SND.play('error'); };
   GameUI.prototype.storyToast = function (e) { const p = this.view.players[e.p]; const t = el('div', 'toast story', `<b>${esc(p.name)} · ${R.FACTIONS[p.faction].name}</b>“${esc(e.text)}”`); $('#toasts').appendChild(t); setTimeout(() => t.remove(), 6000); };
   GameUI.prototype.turnBanner = function (pi) {
     const p = this.view.players[pi], b = $('#turn-banner');
@@ -536,7 +536,7 @@
       box.classList.toggle('open', mine && pref === '1' && !small);
       if (mine) { box.classList.remove('pulse'); void box.offsetWidth; box.classList.add('pulse'); }
     }
-    $('#adv-short').textContent = res.short;
+    const sh = res.short.replace(/^\S+\s/, ''); $('#adv-short').textContent = sh; $('.adv-ic').textContent = mine ? '🧭' : '⏳'; $('#adv-head').title = sh + ' — dokunarak aç / kapat';
     const body = $('#adv-body'); if (body.dataset.k !== res.html) { const keepOpen = body.querySelector('details') && body.querySelector('details').open; body.innerHTML = res.html; body.dataset.k = res.html; if (keepOpen && body.querySelector('details')) body.querySelector('details').open = true; }
   };
   GameUI.prototype.cardUseReason = function (k) {
@@ -626,6 +626,7 @@
     };
   };
   // Kart hazırda: kullanılabileceği alanlar ışıklanır, oyuncu dokunarak seçer
+  GameUI.prototype.hasTargets = function (k) { try { const t = this.cardTargets(k); return Object.keys(t.cells).length > 0 || Object.keys(t.ships).length > 0; } catch (e) { return true; } };
   GameUI.prototype.aimCard = function (k) {
     const why = this.cardUseReason(k); if (why) { this.toast(why, 'err'); return; }
     const spec = this.cardTargets(k); const c = R.CARDS[k];
@@ -633,8 +634,9 @@
     const own = R.MAP.land[this.view.players[this.me].island];
     const onlyMine = Object.keys(spec.cells).every(x => own.includes(+x)) && !Object.keys(spec.ships).some(id => { const sh = this.view.ships.find(q => q.id === +id); return sh && sh.owner !== this.me; });
     SND.play('cardSlide');
-    const frame = () => { if (onlyMine) this.focusHome(); else { this.updateInsets(); this.board.fitAll(); } };
-    this.setMode({ kind: 'aim', card: k, text: c.name + ': kullanacağın yeri seç — ışıklı alanlardan birine dokun.', hl: spec.cells, hs: spec.ships,
+    const tcells = Object.keys(spec.cells).map(Number).concat(Object.keys(spec.ships).map(id => { const sh = this.view.ships.find(q => q.id === +id); return sh && sh.cell != null ? sh.cell : null; }).filter(c => c != null));
+    const frame = () => { if (onlyMine) this.focusHome(); else { this.updateInsets(); this.board.fitCells(tcells); } };
+    this.setMode({ kind: 'aim', card: k, text: c.name + ': ışıklı bir alana dokun', hl: spec.cells, hs: spec.ships,
       tap: (cell, ship) => {
         const res = spec.resolve(cell, ship); if (!res) { this.toast('Işıklı alanlardan birine dokun ya da “İptal”e bas.', 'err'); return; }
         this.clearMode();

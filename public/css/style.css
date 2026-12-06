@@ -708,3 +708,20 @@ label.chk { display: flex; gap: 8px; align-items: center; font-size: 15px; }
   .menu-vignette { background: linear-gradient(180deg, rgba(8,5,3,.72) 0%, rgba(8,5,3,.6) 55%, rgba(8,5,3,.05) 75%, rgba(8,5,3,.4) 100%) !important; }
   .menu-bg { background-position: 66% 50% !important; }
 }
+/* Ana ekran: logo hiçbir ekran boyunda kesilmesin */
+.menu-content { justify-content: safe center; overflow-y: auto; overflow-x: hidden; }
+.menu-logo { width: auto; max-width: min(400px, 78vw); max-height: min(34vh, 300px); height: auto; object-fit: contain; flex: none; }
+@media (max-height: 560px) { .menu-logo { max-height: 30vh; } }
+@media (orientation: portrait) and (max-width: 760px) { .menu-logo { max-height: 26vh; } }
+.menu-logo { filter: drop-shadow(0 0 2px rgba(0,0,0,.9)) drop-shadow(0 0 16px rgba(0,0,0,.85)) drop-shadow(0 6px 30px rgba(0,0,0,.75)); }
+.menu-content::before { content: ''; position: absolute; left: 50%; top: 0; width: 140%; height: 60%; transform: translateX(-50%); background: radial-gradient(ellipse at 50% 38%, rgba(6,3,2,.62), rgba(6,3,2,.25) 45%, transparent 70%); pointer-events: none; z-index: -1; }
+.menu-content { isolation: isolate; }
+.plaque.sm span { white-space: nowrap; }
+@media (max-height: 420px) { .plaque.sm { font-size: 11px; padding: 6px 8px; } }
+.plaque.sm span { white-space: normal; }
+.menu-content::before { width: 170%; height: 90%; top: -10%; background: radial-gradient(closest-side, rgba(6,3,2,.6), rgba(6,3,2,.28) 55%, transparent 100%); }
+.menu-content::before { display: none; }
+.menu-vignette::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse 560px 420px at calc(max(4vw, var(--safe-l)) + min(260px, 46vw)) 38%, rgba(6,3,2,.55), rgba(6,3,2,.22) 55%, transparent 100%); }
+@media (orientation: portrait) and (max-width: 760px) { .menu-vignette::after { background: radial-gradient(ellipse 90vw 30vh at 50% 38%, rgba(6,3,2,.6), transparent 100%); } }
+@media (max-height: 560px) and (orientation: landscape) { .menu-vignette::after { background: radial-gradient(ellipse 380px 200px at calc(max(4vw, var(--safe-l)) + min(260px, 46vw)) 25%, rgba(6,3,2,.55), transparent 100%); } }
+@media (min-height: 561px) and (min-width: 761px) { .menu-content { overflow: visible; isolation: auto; } }

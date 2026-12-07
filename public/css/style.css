@@ -984,3 +984,60 @@ button, .plaque, .mini, .token-seal, .hand-pack, .hs-item, .opt, #bell, #deck { 
 .hand-pack:active, .token-seal:active, .plaque:active, .mini:active { transform: scale(.96); }
 .score-note.gain { border-color: #7fd06a; background: linear-gradient(#18361a, #0c200e); } .score-note.gain b { color: #9ff08a; }
 .turn-clock.paused .tc-fg { stroke: #9cc4e8; } .turn-clock.paused b { color: #cfe6ff; animation: none; }
+
+/* ================= Canlı görünüm ve animasyonlar ================= */
+:root { --glow-gold: rgba(255, 214, 120, .75); }
+/* Sırası gelen oyuncu: nabız gibi parlayan çerçeve */
+.pl.active { animation: plPulse 2.2s ease-in-out infinite; }
+@keyframes plPulse { 0%, 100% { box-shadow: inset 0 0 0 2px #f6dc94, 0 0 14px rgba(255,210,110,.55), 0 4px 10px rgba(0,0,0,.5); } 50% { box-shadow: inset 0 0 0 2px #fff0bf, 0 0 30px rgba(255,214,120,.95), 0 4px 10px rgba(0,0,0,.5); } }
+.pl.active .pt { box-shadow: 0 0 0 2px #ffe7a0, 0 0 12px var(--glow-gold); }
+.pl .score { display: inline-block; transition: color .3s; }
+.pl .score.up { animation: scUp .9s cubic-bezier(.2,1.6,.4,1); color: #9ff08a; }
+.pl .score.down { animation: scDown .9s ease-out; color: #ff8a70; }
+@keyframes scUp { 0% { transform: scale(1); } 35% { transform: scale(1.7) translateY(-3px); } 100% { transform: scale(1); } }
+@keyframes scDown { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+.score-chip { position: absolute; left: 60px; bottom: -6px; font: 800 14px var(--head); padding: 1px 7px; border-radius: 10px; pointer-events: none; animation: chipFly 1.6s ease-out forwards; z-index: 3; }
+.score-chip.up { background: #2f7a2a; color: #eaffdf; box-shadow: 0 0 10px rgba(120,255,120,.6); } .score-chip.down { background: #8a2414; color: #ffe2da; box-shadow: 0 0 10px rgba(255,90,60,.6); }
+@keyframes chipFly { 0% { opacity: 0; transform: translateY(6px) scale(.6); } 15% { opacity: 1; transform: translateY(0) scale(1.15); } 100% { opacity: 0; transform: translateY(26px) scale(.9); } }
+
+/* Düğmelere ışık süzmesi ve canlı basma */
+.hand-pack, .token-seal { position: relative; overflow: hidden; }
+.hand-pack::after { content: ''; position: absolute; top: -20%; left: -60%; width: 40%; height: 140%; background: linear-gradient(100deg, transparent, rgba(255,240,200,.35), transparent); transform: skewX(-20deg); pointer-events: none; animation: shine 5.5s ease-in-out infinite; }
+@keyframes shine { 0%, 70% { left: -60%; } 100% { left: 140%; } }
+.plaque:hover, .mini-btn:hover { filter: brightness(1.12) saturate(1.15); }
+.plaque { transition: transform .15s, filter .15s; } .plaque:active { transform: scale(.96); }
+/* Kullanılabilir kart destesi hafifçe zıplar */
+.hand-pack.can { animation: packBob 2.4s ease-in-out infinite; }
+@keyframes packBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.hand-pack.can .hp-c { animation: fanBreath 2.4s ease-in-out infinite; }
+@keyframes fanBreath { 50% { filter: brightness(1.12); } }
+/* Ödül mühürleri parlar */
+.token-seal:not(.passive) { animation: sealGlow 2s ease-in-out infinite; }
+@keyframes sealGlow { 50% { box-shadow: 0 0 16px rgba(255,214,120,.9), 0 3px 8px rgba(0,0,0,.5); filter: brightness(1.1); } }
+/* Zil: ana hamle bitince turu bitirmeyi hatırlatan sallanma */
+.bell.nudge { animation: bellNudge 2.6s ease-in-out infinite; transform-origin: 50% 12%; }
+@keyframes bellNudge { 0%, 70%, 100% { transform: rotate(0); } 76% { transform: rotate(12deg); } 82% { transform: rotate(-10deg); } 88% { transform: rotate(6deg); } 94% { transform: rotate(-3deg); } }
+/* Pencereler yaylanarak açılır */
+.modal:not(.hidden) .modal-card { animation: cardSpring .42s cubic-bezier(.2,1.4,.4,1); }
+@keyframes cardSpring { from { opacity: 0; transform: translateY(18px) scale(.92); } to { opacity: 1; transform: none; } }
+.modal:not(.hidden) { animation: fadeIn .25s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } }
+/* Bildirimler kayarak gelir */
+.toast { animation: toastIn .35s cubic-bezier(.2,1.3,.4,1); }
+@keyframes toastIn { from { opacity: 0; transform: translateY(-12px) scale(.95); } }
+.battle-banner.show { animation: bannerHit .5s cubic-bezier(.2,1.5,.4,1); }
+@keyframes bannerHit { 0% { transform: translate(-50%, -14px) scale(.85); } 100% { transform: translate(-50%, 0) scale(1); } }
+/* Zafer koşulu: tamamlanan satır parlar */
+.goals .done, .goal.done { text-shadow: 0 0 8px rgba(120,255,140,.55); }
+/* Envanter minyatürleri: kurulabilir olanlar hafif ışıldar */
+.mini:not(.locked):not(:disabled) img { transition: transform .2s; } .mini:not(.locked):not(:disabled):hover img { transform: translateY(-4px) scale(1.06); filter: drop-shadow(0 6px 6px rgba(255,214,120,.5)); }
+.plaque.main { animation: ctaGlow 2.8s ease-in-out infinite; }
+@keyframes ctaGlow { 50% { box-shadow: 0 0 22px rgba(255,214,120,.55), inset 0 0 12px rgba(255,214,120,.25); } }
+@media (prefers-reduced-motion: reduce) { .pl.active, .hand-pack.can, .token-seal, .bell.nudge, .hand-pack::after, .plaque { animation: none !important; } }
+/* Menü: logo süzülür ve parlar, düğmeler sırayla belirir */
+.menu-logo { animation: logoFloat 6s ease-in-out infinite; }
+@keyframes logoFloat { 0%, 100% { transform: translateY(0); filter: drop-shadow(0 8px 18px rgba(0,0,0,.6)) drop-shadow(0 0 0 rgba(255,200,90,0)); } 50% { transform: translateY(-6px); filter: drop-shadow(0 14px 22px rgba(0,0,0,.55)) drop-shadow(0 0 18px rgba(255,200,90,.45)); } }
+.menu-nav > * { animation: navIn .55s cubic-bezier(.2,1.2,.4,1) both; }
+.menu-nav > *:nth-child(1) { animation-delay: .15s; } .menu-nav > *:nth-child(2) { animation-delay: .25s; } .menu-nav > *:nth-child(3) { animation-delay: .35s; } .menu-nav > *:nth-child(4) { animation-delay: .4s; } .menu-nav > *:nth-child(5) { animation-delay: .45s; }
+@keyframes navIn { from { opacity: 0; transform: translateX(-24px); } }
+.menu-nav .plaque.main { animation: navIn .55s cubic-bezier(.2,1.2,.4,1) .15s both, ctaGlow 2.8s ease-in-out 1s infinite; }

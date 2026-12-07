@@ -197,6 +197,10 @@
         <span class="conn ${conn === 'off' ? 'off' : conn === 'ai' || conn === 'ai-yedek' ? 'ai' : ''}" title="${conn === 'off' ? 'Bağlantı yok' : conn === 'ai' ? 'Yapay zekâ' : conn === 'ai-yedek' ? 'Yerine yapay zekâ oynuyor' : 'Bağlı'}"></span>`;
       d.onclick = () => { this.board.focusIsland(p.island); };
       box.appendChild(d);
+      // Puan değişince sayı sıçrar ve küçük bir +/− rozeti uçar
+      this.lastScores = this.lastScores || {}; const old = this.lastScores[i];
+      if (old != null && old !== p.score) { const sc = d.querySelector('.score'); sc.classList.add(p.score > old ? 'up' : 'down'); const chip = el('span', 'score-chip ' + (p.score > old ? 'up' : 'down'), (p.score > old ? '+' : '−') + Math.abs(p.score - old)); d.appendChild(chip); setTimeout(() => chip.remove(), 1600); }
+      this.lastScores[i] = p.score;
     });
   };
   GameUI.prototype.renderGoals = function () {
@@ -312,7 +316,8 @@
   };
   GameUI.prototype.renderBell = function () {
     this.renderClock();
-    const b = $('#bell'), v = this.view, t = v.turn, p = v.players[this.me]; b.disabled = !this.myTurn() || !!v.reaction; b.classList.toggle('ready', this.myTurn() && t.actions <= 0 && !v.reaction); this.checkReaction(); if (!v.reaction) this.checkChoice();
+    const b = $('#bell'), v = this.view, t = v.turn, p = v.players[this.me];
+    b.classList.toggle('nudge', this.myTurn() && t.actions <= 0 && !v.reaction && v.winner == null); b.disabled = !this.myTurn() || !!v.reaction; b.classList.toggle('ready', this.myTurn() && t.actions <= 0 && !v.reaction); this.checkReaction(); if (!v.reaction) this.checkChoice();
     // Hamle hakkı bittiğinde ne yapılacağını açıkça söyle
     let hint = $('#turn-hint'); if (!hint) { hint = el('div', 'turn-hint hidden'); hint.id = 'turn-hint'; $('#hud').appendChild(hint); }
     document.querySelectorAll('.turn-hint').forEach(h => { if (h !== hint) h.remove(); });

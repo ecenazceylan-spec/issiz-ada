@@ -26,13 +26,19 @@
     cayir: { sand: [228, 210, 160], wet: [168, 150, 110], grass: [116, 152, 66], grass2: [94, 136, 56], forest: [60, 102, 46], rock: [132, 124, 108], peak: [160, 154, 140], beach: 0.12, hill: 0.75, trees: 0.25, treeType: 'broad', rockiness: 0.12 },
     tropik: { sand: [240, 226, 184], wet: [186, 172, 130], grass: [104, 156, 58], grass2: [80, 140, 52], forest: [46, 112, 50], rock: [140, 128, 108], peak: [168, 156, 136], beach: 0.15, hill: 0.95, trees: 0.5, treeType: 'palm', rockiness: 0.1 },
     kaya: { sand: [200, 186, 150], wet: [140, 128, 100], grass: [96, 124, 64], grass2: [78, 108, 52], forest: [52, 82, 44], rock: [122, 110, 98], peak: [168, 160, 150], beach: 0.04, hill: 1.45, trees: 0.3, treeType: 'pine', rockiness: 0.7 },
-    gizem: { sand: [176, 166, 136], wet: [120, 112, 90], grass: [56, 84, 52], grass2: [42, 70, 44], forest: [28, 52, 34], rock: [96, 94, 90], peak: [130, 128, 124], beach: 0.03, hill: 1.5, trees: 0.9, treeType: 'mix', rockiness: 0.5 },
+    gizem: { sand: [190, 176, 140], wet: [126, 116, 92], grass: [66, 108, 56], grass2: [50, 92, 48], forest: [30, 70, 40], rock: [96, 94, 90], peak: [130, 128, 124], beach: 0.03, hill: 1.5, trees: 0.9, treeType: 'mix', rockiness: 0.5 },
   };
 
   // ------------------------------------------------------------ ada önceden çizimi
   function islandCells(idx) {
     const cells = []; for (let id = 0; id < R.MAP.terrain.length; id++) if (R.MAP.terrain[id] === idx) cells.push(id); return cells;
   }
+  // Canlı renk: doygunluğu ve parlaklığı artırır, gölgeleri hafif sıcaklaştırır (bir kez, önceden çizimde)
+  function vivid(d, sat, bright, warm) {
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const r = d[i], g = d[i + 1], b = d[i + 2], L = 0.3 * r + 0.59 * g + 0.11 * b;
+      d[i] = clamp((L + (r - L) * sat) * bright + warm, 0, 255); d[i + 1] = clamp((L + (g - L) * sat) * bright + warm * 0.4, 0, 255); d[i + 2] = clamp((L + (b - L) * sat) * bright - warm * 0.3, 0, 255); }
+  }
+  function vividCanvas(c, sat, bright, warm) { try { const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height); vivid(im.data, sat, bright, warm); g.putImageData(im, 0, 0); } catch (e) { } return c; }
   function buildIsland(idx, q) {
     const isl = ALL_ISL[idx], B = BIOMES[isl.biome], cells = islandCells(idx), seed = idx * 101 + 7;
     const pts = cells.map(c => CENTERS[c]);
@@ -79,7 +85,7 @@
       const grain = (hash(x, y, seed) - 0.5) * 12 + (fbm(wx / 6, wy / 6, seed + 21, 2) - 0.5) * 22;
       d[i * 4] = clamp(col[0] * light + grain, 0, 255); d[i * 4 + 1] = clamp(col[1] * light + grain, 0, 255); d[i * 4 + 2] = clamp(col[2] * light + grain * 0.7, 0, 255); d[i * 4 + 3] = 255;
     }
-    ctx.putImageData(img, 0, 0); fctx.putImageData(fimg, 0, 0);
+    vivid(d, isl.biome === 'gizem' ? 1.45 : 1.3, isl.biome === 'gizem' ? 1.2 : 1.1, 6); ctx.putImageData(img, 0, 0); fctx.putImageData(fimg, 0, 0);
     // uçurum/yan duvar: siluetin koyu, aşağı kaydırılmış kopyası
     const cliff = mk(W, H + 14 * q), cc = cliff.getContext('2d');
     cc.drawImage(can, 0, 10 * q); cc.globalCompositeOperation = 'source-in';
@@ -128,7 +134,7 @@
   // ------------------------------------------------------------ deniz önceden çizimi
   function buildSea(islands, q) {
     const W = Math.ceil(WORLD_W * q), H = Math.ceil(WORLD_H * q), can = mk(W, H), ctx = can.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
-    const deep = [9, 36, 66], mid = [16, 74, 106], shallow = [38, 128, 140], trop = [64, 170, 168];
+    const deep = [12, 52, 98], mid = [18, 96, 148], shallow = [34, 158, 178], trop = [70, 206, 196];
     const pts = []; for (let id = 0; id < R.MAP.terrain.length; id++) if (R.MAP.terrain[id] >= 0) pts.push({ p: CENTERS[id], t: R.MAP.terrain[id] });
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const wx = x / q, wy = y / q; let f = 0, ft = 0;
@@ -137,7 +143,7 @@
       const t = clamp(f * 0.62 + (n - 0.5) * 0.22, 0, 1);
       let col = t < 0.35 ? mix(deep, mid, t / 0.35) : mix(mid, shallow, (t - 0.35) / 0.65);
       if (ft > 0.05) col = mix(col, trop, clamp(ft * 0.7, 0, 0.75));
-      const vign = 1 - 0.18 * Math.pow(Math.max(Math.abs(wx / WORLD_W - 0.5), Math.abs(wy / WORLD_H - 0.5)) * 2, 3);
+      const vign = 1 - 0.12 * Math.pow(Math.max(Math.abs(wx / WORLD_W - 0.5), Math.abs(wy / WORLD_H - 0.5)) * 2, 3);
       const i = (y * W + x) * 4; d[i] = col[0] * vign; d[i + 1] = col[1] * vign; d[i + 2] = col[2] * vign; d[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0); return { can, q };
@@ -378,7 +384,7 @@
     this.islands = ALL_ISL.map((_, i) => buildIsland(i, q));
     this.seaEdge = null; this.sea = buildSea(this.islands, this.quality === 'dusuk' ? 0.22 : 0.3);
     this.waveTile = buildWaveTile();
-    this.treeSprites = {}; ['pine', 'broad', 'palm', 'bush'].forEach(t => { this.treeSprites[t] = treeSprite(t, 1.4); });
+    this.treeSprites = {}; ['pine', 'broad', 'palm', 'bush'].forEach(t => { this.treeSprites[t] = vividCanvas(treeSprite(t, 1.4), 1.35, 1.12, 4); });
     this.rockSprite = rockSprite(1.3);
     this.sparkles = Array.from({ length: 70 }, () => ({ x: Math.random() * WORLD_W, y: Math.random() * WORLD_H, p: Math.random() * 6.28, s: 0.5 + Math.random() }));
   };
@@ -461,8 +467,8 @@
     if (!animate || !events) return;
     events.forEach((e, k) => {
       const delay = k * 120;
-      if (e.type === 'build') this.anim.struct[e.id] = now + delay;
-      if (e.type === 'produce') { this.anim.shipProd[e.ship] = now + delay; const port = view.structures.find(s => s.id === e.port); const yard = view.structures.find(s => s.owner === e.p && s.type === 'tersane'); if (yard) this.spark(CENTERS[yard.cell], '#ffd27a', 18); }
+      if (e.type === 'build') { this.anim.struct[e.id] = now + delay; const c = CENTERS[e.cell]; if (c) { this.celebrate(c, now + delay + 420, ['#ffd86a', '#fff2b0', '#ffb347']); if (R.POINTS[e.kind]) this.label(c, '+' + R.POINTS[e.kind], '#ffe27a', now + delay + 650, 1700); } }
+      if (e.type === 'produce') { this.anim.shipProd[e.ship] = now + delay; const port = view.structures.find(s => s.id === e.port); const yard = view.structures.find(s => s.owner === e.p && s.type === 'tersane'); if (yard) { this.celebrate(CENTERS[yard.cell], now + delay + 300, ['#ffd86a', '#bfe8ff', '#fff2b0']); this.label(CENTERS[yard.cell], '+' + R.POINTS.gemi + ' ⛵', '#ffe27a', now + delay + 600, 1800); } }
       if (e.type === 'move' && e.path) {
         const pts = e.path.map(c => { if (c == null) return null; return CENTERS[c]; }).filter(Boolean);
         if (e.from == null && prev) { const sh = prev.ships.find(s => s.id === e.ship); const port = sh && view.structures.find(s => s.id === sh.inPort); if (port) pts[0] = this.portTip(port.cell); }
@@ -486,10 +492,16 @@
       if (e.type === 'sabotage') this.spark(CENTERS[e.cell], '#ff7a3a', 30, true);
       if (e.type === 'shield') this.ring(CENTERS[e.cell], '#9fd2ff');
       if (e.type === 'shieldUp' && e.ship) { const p = shipPos[e.ship]; if (p) this.ring(p, '#9fd2ff'); }
-      if (e.type === 'repair') { const p = e.ship ? shipPos[e.ship] : (view.structures.find(s => s.id === e.struct) ? CENTERS[view.structures.find(s => s.id === e.struct).cell] : null); if (p) this.spark(p, '#9fffb0', 20); }
+      if (e.type === 'repair') { const p = e.ship ? shipPos[e.ship] : (view.structures.find(s => s.id === e.struct) ? CENTERS[view.structures.find(s => s.id === e.struct).cell] : null); if (p) { this.celebrate(p, now + delay, ['#9fffb0', '#d6ffe0', '#5fe08a']); this.label(p, '🔧 ONARILDI', '#b6ffc8', now + delay + 300, 1800); } }
     });
   };
   Board.prototype.colorOf = function (pi) { const v = this.view; if (!v || !v.players[pi]) return '#888'; return R.FACTIONS[v.players[pi].faction].color; };
+  // Kurulum kutlaması: toz bulutu + altın kıvılcımlar + yükselen halka
+  Board.prototype.celebrate = function (p, t0, cols) {
+    this.fx.push({ kind: 'ring', x: p.x, y: p.y + 6, color: cols[0], t0, life: 700 });
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.fx.push({ kind: 'smoke', x: p.x + Math.cos(a) * 14, y: p.y + 4, vx: Math.cos(a) * 40, vy: -10 - Math.random() * 20, t0: t0 - 200 + Math.random() * 80, life: 700 + Math.random() * 300 }); }
+    for (let i = 0; i < 18; i++) this.fx.push({ kind: 'star', x: p.x + (Math.random() - 0.5) * 30, y: p.y - 18, vx: (Math.random() - 0.5) * 120, vy: -70 - Math.random() * 110, t0: t0 + Math.random() * 160, life: 900 + Math.random() * 600, color: cols[i % cols.length] });
+  };
   Board.prototype.spark = function (p, color, n, smoke) {
     const now = performance.now();
     for (let i = 0; i < n; i++) this.fx.push({ kind: smoke && i % 2 ? 'smoke' : 'spark', x: p.x, y: p.y - 10, vx: (Math.random() - 0.5) * 80, vy: -40 - Math.random() * 80, t0: now + Math.random() * 120, life: 900 + Math.random() * 700, color });
@@ -682,6 +694,7 @@
       const px = f.x + (f.vx || 0) * dt, py = f.y + (f.vy || 0) * dt + 90 * dt * dt * (f.kind === 'smoke' ? -0.3 : 1);
       const p = this.w2s(px, py);
       if (f.kind === 'smoke') { x.fillStyle = `rgba(200,195,185,${0.5 * (1 - a)})`; x.beginPath(); x.arc(p.x, p.y, (5 + a * 16) * s, 0, 7); x.fill(); }
+      else if (f.kind === 'star') { const r = 3.2 * Math.max(0.8, s) * (1 - a * 0.5); x.save(); x.translate(p.x, p.y); x.rotate(dt * 5); x.globalAlpha = 1 - a * a; x.fillStyle = f.color; x.beginPath(); for (let k = 0; k < 8; k++) { const rr = k % 2 ? r * 0.4 : r; x.lineTo(Math.cos(k * Math.PI / 4) * rr, Math.sin(k * Math.PI / 4) * rr); } x.closePath(); x.fill(); x.restore(); }
       else if (f.kind === 'splash') { x.fillStyle = `rgba(220,245,255,${0.9 * (1 - a)})`; x.beginPath(); x.ellipse(p.x, p.y, 2.5 * s, 5 * s, 0, 0, 7); x.fill(); }
       else if (f.kind === 'wood') { x.fillStyle = `rgba(110,70,35,${1 - a})`; x.save(); x.translate(p.x, p.y); x.rotate(dt * 8); x.fillRect(-4 * s, -1.2 * s, 8 * s, 2.4 * s); x.restore(); }
       else { x.fillStyle = f.color; x.globalAlpha = 1 - a; x.beginPath(); x.arc(p.x, p.y, 2.2 * Math.max(0.7, s), 0, 7); x.fill(); x.globalAlpha = 1; }

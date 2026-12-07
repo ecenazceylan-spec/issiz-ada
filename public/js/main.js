@@ -397,6 +397,7 @@
     const cv = $('#menu-fx'); if (!cv) return; const x = cv.getContext('2d');
     const SW = 1920, SH = 1097; let lastW = 0, lastH = 0, posX = .5, posY = .5; const SUN = { x: 828, y: 548 }, LAMPS = [{ x: 266, y: 476 }, { x: 302, y: 470 }, { x: 556, y: 436 }];
     const glit = Array.from({ length: 160 }, () => { const nearSun = Math.random() < 0.6; return { x: nearSun ? SUN.x + (Math.random() - 0.5) * 120 : 430 + Math.random() * 570, y: 575 + Math.random() * (nearSun ? 220 : 160), p: Math.random() * 6.28, s: 0.6 + Math.random() * 1.6 }; });
+    const flies = Array.from({ length: 26 }, () => ({ x: Math.random(), y: 0.45 + Math.random() * 0.5, v: 0.004 + Math.random() * 0.01, ph: Math.random() * 6, r: 1 + Math.random() * 1.8 }));
     const birds = Array.from({ length: 4 }, (_, i) => ({ x: Math.random(), y: 0.12 + Math.random() * 0.22, v: 0.012 + Math.random() * 0.01, ph: Math.random() * 6, sz: 5 + i * 2 }));
     function frame(t) {
       requestAnimationFrame(frame); if (app.screen !== 'menu' || document.hidden) return;
@@ -414,6 +415,8 @@
       glit.forEach(g => { const a = Math.max(0, Math.sin(T * 2.2 * g.s + g.p)); if (a < 0.55) return; const q = P(g.x + Math.sin(T * 0.6 + g.p) * 4, g.y); const r = (a - 0.55) * 2.2; x.fillStyle = `rgba(255,236,190,${r})`; x.fillRect(q.x - g.s * sc * 3, q.y, g.s * sc * 6, Math.max(1, sc * 1.2)); });
       // fener ışıkları
       LAMPS.forEach((l, i) => { const q = P(l.x, l.y); const f = 0.75 + Math.sin(T * 9 + i * 2) * 0.08 + Math.sin(T * 23 + i) * 0.05; const r = 46 * sc * f; const g = x.createRadialGradient(q.x, q.y, 0, q.x, q.y, r); g.addColorStop(0, `rgba(255,210,120,${0.55 * f})`); g.addColorStop(1, 'rgba(255,150,60,0)'); x.fillStyle = g; x.beginPath(); x.arc(q.x, q.y, r, 0, 7); x.fill(); });
+      // ateş böcekleri / kıvılcımlar: yavaşça yükselir, yanıp söner
+      flies.forEach(f => { f.y -= f.v / 60; if (f.y < 0.3) { f.y = 0.95; f.x = Math.random(); } const fx = (f.x + Math.sin(T * 0.7 + f.ph) * 0.01) * W, fy = f.y * H, a = 0.35 + 0.65 * Math.max(0, Math.sin(T * 2.4 + f.ph)); const g = x.createRadialGradient(fx, fy, 0, fx, fy, f.r * 5); g.addColorStop(0, `rgba(255,220,140,${a})`); g.addColorStop(1, 'rgba(255,170,60,0)'); x.fillStyle = g; x.beginPath(); x.arc(fx, fy, f.r * 5, 0, 7); x.fill(); });
       x.globalCompositeOperation = 'source-over';
       // uzak kuş siluetleri
       birds.forEach(b => { b.x += b.v / 60; if (b.x > 1.1) { b.x = -0.1; b.y = 0.1 + Math.random() * 0.25; } const bx = b.x * W, by = b.y * H + Math.sin(T * 0.8 + b.ph) * 8, f = Math.sin(T * 7 + b.ph) * b.sz * 0.5;

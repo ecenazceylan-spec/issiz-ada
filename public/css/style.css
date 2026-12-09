@@ -1041,3 +1041,9 @@ button, .plaque, .mini, .token-seal, .hand-pack, .hs-item, .opt, #bell, #deck { 
 .menu-nav > *:nth-child(1) { animation-delay: .15s; } .menu-nav > *:nth-child(2) { animation-delay: .25s; } .menu-nav > *:nth-child(3) { animation-delay: .35s; } .menu-nav > *:nth-child(4) { animation-delay: .4s; } .menu-nav > *:nth-child(5) { animation-delay: .45s; }
 @keyframes navIn { from { opacity: 0; transform: translateX(-24px); } }
 .menu-nav .plaque.main { animation: navIn .55s cubic-bezier(.2,1.2,.4,1) .15s both, ctaGlow 2.8s ease-in-out 1s infinite; }
+/* Tam ekran düğmeleri */
+.fs-corner { position: absolute; z-index: 5; top: calc(14px + var(--safe-t, 0px)); right: calc(16px + var(--safe-r)); display: flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 20px; border: 2px solid #b8893a; background: rgba(30,18,8,.78); color: #ffe6a8; font: 700 13px var(--head); cursor: pointer; box-shadow: 0 4px 12px rgba(0,0,0,.5); backdrop-filter: blur(3px); }
+.fs-corner span { font-size: 17px; line-height: 1; }
+.fs-corner:hover { filter: brightness(1.15); } .fs-corner.on span { color: #9cc4e8; }
+.icon-btn.fs-btn.on { color: #9cc4e8; }
+@media (max-height: 520px) { .fs-corner { top: 8px; right: 10px; padding: 5px 10px; font-size: 11px; } }

@@ -6,6 +6,12 @@
 <meta name="theme-color" content="#120c08">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Issız Ada">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="assets/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
 <title>ISSIZ ADA — Kur · Geliştir · Savun · Hâkim Ol</title>
 <link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/cinzel@5/700.css">
@@ -26,6 +32,7 @@
       <div class="menu-mist"></div><div class="menu-waves"></div><canvas id="menu-fx"></canvas>
       <div class="menu-vignette"></div>
     </div>
+    <button class="fs-corner fs-btn" id="btn-fs-menu" title="Tam ekran"><span>⛶</span> Tam ekran</button>
     <div class="menu-content">
       <img class="menu-logo" src="assets/logo.png" alt="ISSIZ ADA">
       <nav class="menu-nav" id="menu-nav">
@@ -96,6 +103,7 @@
           <button class="icon-btn" id="btn-zin" title="Yakınlaştır">＋</button>
           <button class="icon-btn" id="btn-zout" title="Uzaklaştır">－</button>
           <button class="icon-btn" id="btn-home" title="Kendi adama dön">⚓</button>
+          <button class="icon-btn fs-btn" id="btn-fs" title="Tam ekran">⛶</button>
           <button class="icon-btn" id="btn-menu" title="Menü">☰</button>
         </div>
       </div>

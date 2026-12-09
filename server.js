@@ -259,7 +259,7 @@ async function api(req, res, url) {
 }
 
 // ------------------------------------------------------------ statik dosyalar
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json; charset=utf-8', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
 const BUILD = Date.now().toString(36); // her sunucu başlatılışında (her yeni yayında) değişir
 function serveStatic(req, res, url) {
   let p = decodeURIComponent(url.pathname);

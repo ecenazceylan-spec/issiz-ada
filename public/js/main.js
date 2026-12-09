@@ -13,6 +13,37 @@
     ui: null, ctrl: null,
   };
   app.saveSettings = () => store.set('issiz-ayar', app.settings);
+
+  // ------------------------------------------------------------ tam ekran
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  const fsCan = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  const isStandalone = () => (window.matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || navigator.standalone === true;
+  const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  app.enterFullscreen = () => {
+    const d = document.documentElement, req = d.requestFullscreen || d.webkitRequestFullscreen;
+    if (!req || fsEl() || isStandalone()) return Promise.resolve(false);
+    try { return Promise.resolve(req.call(d, { navigationUI: 'hide' })).then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => { }); } catch (e) { } return true; }).catch(() => false); } catch (e) { return Promise.resolve(false); }
+  };
+  app.toggleFullscreen = () => {
+    if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    if (isStandalone()) return app.toast ? app.toast('Oyun zaten uygulama olarak, tam ekran açık.') : null;
+    if (fsCan() && !(isIOS() && /iPhone|iPod/.test(navigator.userAgent))) { app.enterFullscreen(); return; }
+    // iPhone'da tarayıcılar sayfaya tam ekran izni vermez: Ana Ekrana Ekle ile uygulama gibi tam ekran açılır
+    app.modal('Tam ekran (iPhone)', `<p>iPhone’da Safari, web sayfalarının kendini tam ekran yapmasına izin vermiyor. Oyunu <b>uygulama gibi</b> kurunca tarayıcı çubukları olmadan, tam ekran açılır:</p>
+      <ol><li>Oyunu <b>Safari</b>’de aç.</li><li>Alttaki <b>Paylaş</b> düğmesine (kare ve yukarı ok ⬆) dokun.</li><li><b>Ana Ekrana Ekle</b>’yi seç, sonra <b>Ekle</b>’ye bas.</li><li>Ana ekrandaki <b>Issız Ada</b> simgesinden aç; telefonu yan çevir.</li></ol>
+      <p class="note">Bir kez eklemen yeter; oyun her güncellendiğinde uygulama da kendiliğinden güncellenir.</p>`);
+  };
+  const fsSync = () => document.querySelectorAll('.fs-btn').forEach(b => { b.classList.toggle('on', !!fsEl()); b.title = fsEl() ? 'Tam ekrandan çık' : 'Tam ekran'; b.classList.toggle('hidden', isStandalone()); });
+  document.addEventListener('fullscreenchange', fsSync); document.addEventListener('webkitfullscreenchange', fsSync);
+  document.querySelectorAll('.fs-btn').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); app.toggleFullscreen(); }));
+  setTimeout(fsSync, 0);
+  // Telefonda (Android) oyuna başlarken dokunuşla kendiliğinden tam ekrana geç
+  document.addEventListener('click', e => {
+    if (app.settings.autoFullscreen === false || fsEl() || isStandalone() || !fsCan() || isIOS()) return;
+    if (!(matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 600)) return;
+    if (e.target.closest && e.target.closest('#setup-go, [data-go], #lobby-start, .plaque.main')) app.enterFullscreen();
+  }, true);
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
   app.ui = new window.IssizUI.GameUI(app);
 
   // ------------------------------------------------------------ ekran geçişleri
@@ -217,6 +248,7 @@
       <label>Efektler</label><input type="range" id="st-sfx" min="0" max="1" step="0.05" value="${v.sfx}">
       <label>Grafik</label><div class="seg" id="st-q">${[['dusuk', 'Düşük'], ['orta', 'Orta'], ['yuksek', 'Yüksek']].map(([k, n]) => `<button data-q="${k}" class="${s.quality === k ? 'on' : ''}">${n}</button>`).join('')}</div>
       <label>Oyun başında eğitim</label><div class="seg" id="st-tut"><button data-v="1" class="${!s.tutorialNever ? 'on' : ''}">Açık</button><button data-v="0" class="${s.tutorialNever ? 'on' : ''}">Kapalı</button></div>
+      <label>Tam ekran</label><div class="seg" id="st-fs"><button data-v="1" class="${s.autoFullscreen !== false ? 'on' : ''}">Telefonda otomatik</button><button data-v="0" class="${s.autoFullscreen === false ? 'on' : ''}">Kapalı</button></div>
       <label>Hamle süresi</label><div class="seg" id="st-tmr"><button data-v="1" class="${s.turnTimer !== false ? 'on' : ''}">30 sn</button><button data-v="0" class="${s.turnTimer === false ? 'on' : ''}">Süresiz</button></div>
       <label>Danışman</label><div class="seg" id="st-adv"><button data-v="1" class="${s.advisor !== false ? 'on' : ''}">Açık</button><button data-v="0" class="${s.advisor === false ? 'on' : ''}">Kapalı</button></div>
       <label>YZ hızı</label><div class="seg" id="st-ai">${[[1600, 'Yavaş'], [1000, 'Normal'], [450, 'Hızlı']].map(([k, n]) => `<button data-a="${k}" class="${s.aiSpeed === k ? 'on' : ''}">${n}</button>`).join('')}</div>
@@ -228,6 +260,7 @@
     $('#st-sfx').oninput = e => { SND.setVolume('sfx', +e.target.value); };
     $$('#st-q [data-q]').forEach(b => b.onclick = () => { s.quality = b.dataset.q; app.saveSettings(); $$('#st-q button').forEach(x => x.classList.toggle('on', x === b)); if (app.ui.board) app.ui.board.setQuality(s.quality); });
     $$('#st-tut [data-v]').forEach(b => b.onclick = () => { s.tutorialNever = b.dataset.v !== '1'; app.saveSettings(); $$('#st-tut button').forEach(x => x.classList.toggle('on', x === b)); });
+    $$('#st-fs [data-v]').forEach(b => b.onclick = () => { s.autoFullscreen = b.dataset.v === '1'; app.saveSettings(); $$('#st-fs button').forEach(x => x.classList.toggle('on', x === b)); });
     $$('#st-tmr [data-v]').forEach(b => b.onclick = () => { s.turnTimer = b.dataset.v === '1'; app.saveSettings(); $$('#st-tmr button').forEach(x => x.classList.toggle('on', x === b)); if (app.ctrl && app.ctrl.kind === 'yerel') { app.ctrl.noTimer = !s.turnTimer; app.ctrl.timerVer = null; app.ctrl.armTimer(); app.ctrl.emit([]); } });
     $$('#st-adv [data-v]').forEach(b => b.onclick = () => { s.advisor = b.dataset.v === '1'; app.saveSettings(); $$('#st-adv button').forEach(x => x.classList.toggle('on', x === b)); if (app.ui.view) app.ui.renderAdvisor(); });
     $$('#st-ai [data-a]').forEach(b => b.onclick = () => { s.aiSpeed = +b.dataset.a; app.saveSettings(); $$('#st-ai button').forEach(x => x.classList.toggle('on', x === b)); if (app.ctrl && app.ctrl.aiDelay) app.ctrl.aiDelay = s.aiSpeed; });

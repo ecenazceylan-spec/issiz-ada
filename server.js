@@ -289,6 +289,7 @@ function serveStatic(req, res, url) {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
+  if (url.pathname === '/ping') { res.writeHead(204, { 'Cache-Control': 'no-store' }); return res.end(); }
   if (url.pathname.startsWith('/api/')) {
     api(req, res, url).catch(e => { console.error(e); if (!res.headersSent) send(res, 400, { error: 'İstek okunamadı.' }); });
   } else serveStatic(req, res, url);
@@ -299,5 +300,23 @@ if (require.main === module) {
   load();
   for (const room of rooms.values()) scheduleAI(room);
   server.listen(PORT, () => console.log('ISSIZ ADA sunucusu çalışıyor: http://localhost:' + PORT + (PUBLIC_URL ? '  (genel adres ' + PUBLIC_URL + ')' : '')));
+  keepAwake();
+}
+
+// Render'ın ücretsiz planı 15 dakika trafik gelmeyen servisi uyutur; uyanırken
+// QR'ı okutan kişi oyun yerine Render'ın bekleme sayfasını görür. Sunucu kendi
+// genel adresini 10 dakikada bir dürterek hiç uyumaz.
+function keepAwake() {
+  const base = (process.env.KEEP_AWAKE_URL || process.env.RENDER_EXTERNAL_URL || PUBLIC_URL || '').replace(/\/$/, '');
+  if (!/^https?:\/\//.test(base) || process.env.KEEP_AWAKE === '0') return;
+  const lib = base.startsWith('https') ? require('https') : http;
+  const ping = () => {
+    const r = lib.get(base + '/ping', { timeout: 15000 }, res => res.resume());
+    r.on('timeout', () => r.destroy());
+    r.on('error', e => console.warn('Uyanık tutma isteği başarısız:', e.message));
+  };
+  setInterval(ping, 10 * 60 * 1000).unref();
+  setTimeout(ping, 30 * 1000).unref();
+  console.log('Uyanık tutma açık: ' + base + '/ping her 10 dakikada bir');
 }
 module.exports = { server, rooms, load };

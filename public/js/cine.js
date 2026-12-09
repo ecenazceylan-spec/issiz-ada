@@ -123,7 +123,7 @@
         <canvas class="cn-fx"></canvas><div class="cn-vig"></div>
         <div class="cn-bar top"></div><div class="cn-bar bot"></div>
         <button class="mini-btn skip">Geç ›</button>
-        <div class="cn-cap"><div class="pt" style="--fc:${fac.color}">${Art.portrait(pl.portrait, pl.faction)}</div><div><div class="nm">Kaptan ${esc(pl.name)}</div><div class="fc" style="color:${fac.color}">${fac.name}</div></div></div>
+        <div class="cn-cap"><div class="pt" style="--fc:${fac.color}">${Art.portrait(pl.portrait, pl.faction)}</div><div><div class="nm">${/^kaptan\b/i.test(pl.name) ? "" : "Kaptan "}${esc(pl.name)}</div><div class="fc" style="color:${fac.color}">${fac.name}</div></div></div>
         <div class="cn-roman">${ROMAN[stage]}</div>
         <div class="cn-text">
           <div class="cn-chap">BÖLÜM ${ROMAN[stage]}</div>
